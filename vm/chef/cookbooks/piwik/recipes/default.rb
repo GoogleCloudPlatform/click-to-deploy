@@ -17,12 +17,14 @@ ENV['DEBIAN_FRONTEND'] = 'noninteractive'
 include_recipe 'apache2'
 include_recipe 'apache2::rm-index'
 include_recipe 'apache2::security-config'
-include_recipe 'php74'
-include_recipe 'php74::module_dom'
-include_recipe 'php74::module_gd'
-include_recipe 'php74::module_libapache2'
-include_recipe 'php74::module_mbstring'
-include_recipe 'php74::module_mysql'
+include_recipe 'php83'
+include_recipe 'php83::module_curl'
+include_recipe 'php83::module_dom'
+include_recipe 'php83::module_gd'
+include_recipe 'php83::module_libapache2'
+include_recipe 'php83::module_mbstring'
+include_recipe 'php83::module_mysql'
+include_recipe 'php83::module_xml'
 include_recipe 'mysql::version-8.0-embedded'
 include_recipe 'piwik::ospo'
 
@@ -45,17 +47,17 @@ bash 'configure_piwik_for_first_use' do
   user 'root'
   code <<-EOH
     rm -Rf /var/www/html/plugins/Morpheus/icons/submodules
-    mkdir /var/www/html/tmp/assets
+    mkdir -p /var/www/html/tmp/assets
     chmod -R 0755 /var/www/html/tmp/assets
-    mkdir /var/www/html/tmp/cache
+    mkdir -p /var/www/html/tmp/cache
     chmod -R 0755 /var/www/html/tmp/cache
-    mkdir /var/www/html/tmp/logs
+    mkdir -p /var/www/html/tmp/logs
     chmod -R 0755 /var/www/html/tmp/logs
-    mkdir /var/www/html/tmp/tcpdf
+    mkdir -p /var/www/html/tmp/tcpdf
     chmod -R 0755 /var/www/html/tmp/tcpdf
-    mkdir /var/www/html/tmp/templates_c
+    mkdir -p /var/www/html/tmp/templates_c
     chmod -R 0755 /var/www/html/tmp/templates_c
-    mkdir /var/www/html/tmp/cache/tracker/
+    mkdir -p /var/www/html/tmp/cache/tracker/
     chmod -R 0755 /var/www/html/tmp/cache/tracker/
     chown -R www-data:www-data /var/www/html
 EOH

@@ -36,7 +36,10 @@ systemctl stop nginx
 
 echo "Installing dependencies..."
 cd "${df_install_folder}"
-composer install -n --no-dev --ignore-platform-reqs
+mkdir -p storage/app storage/databases storage/logs storage/scripting storage/wsdl \
+  storage/framework/cache/data storage/framework/sessions storage/framework/views \
+  bootstrap/cache
+COMPOSER_MEMORY_LIMIT=-1 composer install -n --no-dev --ignore-platform-reqs
 
 echo "Create database user..."
 setup_mysql_user "${df_db_user}" "${df_db_password}" "${df_db_name}" "${mysql_root_password}"

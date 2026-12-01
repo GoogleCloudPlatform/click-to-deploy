@@ -21,15 +21,19 @@ include_recipe 'apache2::mod-rewrite'
 include_recipe 'apache2::rm-index'
 include_recipe 'apache2::security-config'
 include_recipe 'mysql::version-8.0-embedded'
-include_recipe 'php81'
-include_recipe 'php81::module_curl'
-include_recipe 'php81::module_dom'
-include_recipe 'php81::module_intl'
-include_recipe 'php81::module_libapache2'
-include_recipe 'php81::module_mbstring'
-include_recipe 'php81::module_mysql'
-include_recipe 'php81::module_simplexml'
-include_recipe 'php81::module_zip'
+include_recipe 'php83'
+include_recipe 'php83::module_bcmath'
+include_recipe 'php83::module_curl'
+include_recipe 'php83::module_dom'
+include_recipe 'php83::module_gd'
+include_recipe 'php83::module_intl'
+include_recipe 'php83::module_libapache2'
+include_recipe 'php83::module_mbstring'
+include_recipe 'php83::module_mysql'
+include_recipe 'php83::module_opcache'
+include_recipe 'php83::module_simplexml'
+include_recipe 'php83::module_soap'
+include_recipe 'php83::module_zip'
 
 package node['prestashop']['temp_packages'] do
   action :install
@@ -40,7 +44,7 @@ execute 'create prestashop database' do
 end
 
 remote_file '/tmp/prestashop-release.zip' do
-  source "https://github.com/PrestaShop/PrestaShop/releases/download/#{node['prestashop']['version']}/prestashop_#{node['prestashop']['version']}.zip"
+  source node['prestashop']['download_url']
   action :create
 end
 
@@ -49,8 +53,17 @@ bash 'extract prestashop' do
   cwd '/tmp'
   code <<-EOH
     # Unzip prestashop archive
-    unzip -o /tmp/prestashop-release.zip -d /tmp
-    unzip -o /tmp/prestashop.zip -d /var/www/html
+    mkdir -p /tmp/data-ps
+    unzip -o -q /tmp/prestashop-release.zip -d /tmp/data-ps
+    if [ -f /tmp/data-ps/prestashop.zip ]; then
+      unzip -o -q /tmp/data-ps/prestashop.zip -d /var/www/html
+    elif [ -d /tmp/data-ps/prestashop ]; then
+      cp -a /tmp/data-ps/prestashop/. /var/www/html/
+    else
+      cp -a /tmp/data-ps/. /var/www/html/
+    fi
+    chown -R www-data:www-data /var/www/html
+    rm -rf /tmp/data-ps /tmp/prestashop-release.zip
 EOH
 end
 

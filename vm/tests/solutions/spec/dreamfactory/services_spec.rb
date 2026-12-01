@@ -32,3 +32,30 @@ end
 describe command("dpkg --compare-versions \"$(dpkg-query -W -f='${Version}' nginx)\" ge 1.30.7") do
   its(:exit_status) { should eq 0 }
 end
+
+describe 'PHP 8.3 Version and Extensions' do
+  describe package('php8.3-fpm') do
+    it { should be_installed }
+  end
+
+  describe package('php8.1-common') do
+    it { should_not be_installed }
+  end
+
+  describe command("dpkg --compare-versions \"$(dpkg-query -W -f='${Version}' php8.3-common)\" ge 8.3.37") do
+    its(:exit_status) { should eq 0 }
+  end
+
+  describe command('php -m') do
+    its(:stdout) { should match /^mcrypt$/ }
+    its(:stdout) { should match /^igbinary$/ }
+    its(:stdout) { should match /^sqlsrv$/ }
+    its(:stdout) { should match /^pdo_sqlsrv$/ }
+    its(:stdout) { should match /^pdo_mysql$/ }
+    its(:stdout) { should match /^mongodb$/ }
+  end
+
+  describe command("dpkg --compare-versions \"$(COMPOSER_ALLOW_SUPERUSER=1 composer --version --no-ansi | awk '/^Composer version/ {print $3}')\" ge 2.8.0") do
+    its(:exit_status) { should eq 0 }
+  end
+end

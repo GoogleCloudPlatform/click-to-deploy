@@ -12,9 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-default['prestashop']['version'] = '8.2.0'
+default['prestashop']['version'] = '9.2.1'
+default['prestashop']['download_url'] = 'https://api.prestashop-project.org/assets/prestashop-classic/9.2.1-6.1/prestashop.zip'
 default['prestashop']['db']['name'] = 'prestashop'
 
 default['prestashop']['temp_packages'] = ['unzip']
 
-default['php81']['distribution'] = 'bookworm'
+default['php83']['distribution'] = 'bookworm'
+default['mysql']['apt']['file'] = 'mysql-apt-config_0.8.36-1_all.deb'
+default['mysql']['apt']['md5'] = '9698a5d5980c16b79673318330607993'
+default['mysql']['apt']['url'] = 'https://repo.mysql.com/mysql-apt-config_0.8.36-1_all.deb'

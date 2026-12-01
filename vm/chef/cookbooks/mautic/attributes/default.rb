@@ -17,13 +17,17 @@ default['mautic']['packages'] = [
     'libxmlrpc-epi0',
     'libxslt1.1',
     'libzip4',
-    'php8.1-bcmath',
-    'php8.1-gmp',
-    'php8.1-imap',
+    'unzip',
+    'php8.3-bcmath',
+    'php8.3-gmp',
+    'php8.3-imap',
 ]
 
-default['mautic']['version'] = '5.1.1'
+default['mautic']['version'] = '6.0.10'
 default['mautic']['user'] = 'www-data'
 default['mautic']['db']['name'] = 'mautic'
 
-default['php81']['distribution'] = 'bullseye'
+default['php83']['distribution'] = 'bookworm'
+default['mysql']['apt']['file'] = 'mysql-apt-config_0.8.36-1_all.deb'
+default['mysql']['apt']['md5'] = '9698a5d5980c16b79673318330607993'
+default['mysql']['apt']['url'] = 'https://repo.mysql.com/mysql-apt-config_0.8.36-1_all.deb'

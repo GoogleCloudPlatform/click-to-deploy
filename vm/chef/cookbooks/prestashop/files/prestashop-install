@@ -29,7 +29,7 @@ fi
 # Run the CLI installer for PrestaShop
 cd /var/www/html
 
-php install/index_cli.php \
+php -d memory_limit=-1 install/index_cli.php \
   --timezone="UTC" \
   --language="en" \
   --domain="${prestashop_domain}" \
