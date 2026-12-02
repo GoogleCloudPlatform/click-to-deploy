@@ -14,6 +14,7 @@
 
 default['prestashop']['version'] = '9.2.1'
 default['prestashop']['download_url'] = 'https://api.prestashop-project.org/assets/prestashop-classic/9.2.1-6.1/prestashop.zip'
+default['prestashop']['sha256'] = 'eb9d701e11baa5bf13f7afbd9179ef8653d6a99e50713cbf4ba85b73910c289b'
 default['prestashop']['db']['name'] = 'prestashop'
 
 default['prestashop']['temp_packages'] = ['unzip']

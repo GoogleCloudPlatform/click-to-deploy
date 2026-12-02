@@ -55,7 +55,12 @@ describe 'PHP 8.3 Version and Extensions' do
     its(:stdout) { should match /^mongodb$/ }
   end
 
-  describe command("dpkg --compare-versions \"$(COMPOSER_ALLOW_SUPERUSER=1 composer --version --no-ansi | awk '/^Composer version/ {print $3}')\" ge 2.8.0") do
+  describe command('COMPOSER_ALLOW_SUPERUSER=1 composer --version --no-ansi') do
+    its(:stdout) { should match /^Composer version 2\.11\.3\b/ }
+    its(:exit_status) { should eq 0 }
+  end
+
+  describe command('COMPOSER_ALLOW_SUPERUSER=1 composer --working-dir=/opt/dreamfactory check-platform-reqs --lock --no-dev') do
     its(:exit_status) { should eq 0 }
   end
 end

@@ -45,6 +45,7 @@ end
 
 remote_file '/tmp/prestashop-release.zip' do
   source node['prestashop']['download_url']
+  checksum node['prestashop']['sha256']
   action :create
 end
 
@@ -52,16 +53,15 @@ bash 'extract prestashop' do
   user 'root'
   cwd '/tmp'
   code <<-EOH
+    set -euo pipefail
     # Unzip prestashop archive
     mkdir -p /tmp/data-ps
     unzip -o -q /tmp/prestashop-release.zip -d /tmp/data-ps
-    if [ -f /tmp/data-ps/prestashop.zip ]; then
-      unzip -o -q /tmp/data-ps/prestashop.zip -d /var/www/html
-    elif [ -d /tmp/data-ps/prestashop ]; then
-      cp -a /tmp/data-ps/prestashop/. /var/www/html/
-    else
-      cp -a /tmp/data-ps/. /var/www/html/
+    if [ ! -f /tmp/data-ps/prestashop.zip ]; then
+      echo "Expected /tmp/data-ps/prestashop.zip in release archive" >&2
+      exit 1
     fi
+    unzip -o -q /tmp/data-ps/prestashop.zip -d /var/www/html
     chown -R www-data:www-data /var/www/html
     rm -rf /tmp/data-ps /tmp/prestashop-release.zip
 EOH

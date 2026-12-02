@@ -13,6 +13,8 @@
 # limitations under the License.
 
 default['dreamfactory']['version'] = '7.8.0'
+default['dreamfactory']['composer']['version'] = '2.11.3'
+default['dreamfactory']['composer']['sha256'] = '04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec'
 default['dreamfactory']['db']['name'] = 'dreamfactory'
 default['dreamfactory']['packages'] = [
   'git',
@@ -23,15 +25,9 @@ default['dreamfactory']['packages'] = [
   'ca-certificates',
   'apt-transport-https',
   'lsof',
-  'libreadline-dev',
   'wget',
   'sudo',
   'nginx',
-  'build-essential',
-  'unixodbc-dev',
-  'gcc',
-  'cmake',
-  'jq',
   'libaio1',
 ]
 

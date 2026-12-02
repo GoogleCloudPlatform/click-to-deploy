@@ -62,6 +62,7 @@ end
 
 remote_file '/tmp/mautic.zip' do
   source "https://github.com/mautic/mautic/releases/download/#{node['mautic']['version']}/#{node['mautic']['version']}.zip"
+  checksum node['mautic']['sha256']
   action :create
 end
 

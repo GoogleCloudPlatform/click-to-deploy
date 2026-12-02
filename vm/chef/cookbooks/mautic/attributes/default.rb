@@ -24,6 +24,7 @@ default['mautic']['packages'] = [
 ]
 
 default['mautic']['version'] = '6.0.10'
+default['mautic']['sha256'] = '40dc77dc2a7daca2e320f9b27533037e664ffcb19ad9583005f2e13438719a80'
 default['mautic']['user'] = 'www-data'
 default['mautic']['db']['name'] = 'mautic'
 

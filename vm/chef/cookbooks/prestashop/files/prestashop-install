@@ -54,8 +54,10 @@ chown -R www-data:www-data /var/www/html/
 # Delete the install directory for security reasons
 rm -rf /var/www/html/install
 
-# Rename the admin directory
-mv /var/www/html/admin*/ /var/www/html/adminpanel
+# Rename the admin directory (PrestaShop 9 also ships admin-api/, which must keep its name).
+admin_dir="$(find /var/www/html -maxdepth 1 -type d -name 'admin*' ! -name 'admin-api' -print -quit)"
+test -n "${admin_dir}"
+mv "${admin_dir}" /var/www/html/adminpanel
 
 # Restart apache2
 systemctl restart apache2

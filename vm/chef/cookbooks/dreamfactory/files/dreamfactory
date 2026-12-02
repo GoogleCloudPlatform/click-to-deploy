@@ -39,7 +39,7 @@ cd "${df_install_folder}"
 mkdir -p storage/app storage/databases storage/logs storage/scripting storage/wsdl \
   storage/framework/cache/data storage/framework/sessions storage/framework/views \
   bootstrap/cache
-COMPOSER_MEMORY_LIMIT=-1 composer install -n --no-dev --ignore-platform-reqs
+COMPOSER_MEMORY_LIMIT=-1 composer install -n --no-dev
 
 echo "Create database user..."
 setup_mysql_user "${df_db_user}" "${df_db_password}" "${df_db_name}" "${mysql_root_password}"

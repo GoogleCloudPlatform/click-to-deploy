@@ -21,7 +21,6 @@ include_recipe 'redis::standalone'
 include_recipe 'php83'
 include_recipe 'php83::module_bcmath'
 include_recipe 'php83::module_cli'
-include_recipe 'php83::module_dev'
 include_recipe 'php83::module_curl'
 include_recipe 'php83::module_fpm'
 include_recipe 'php83::module_http'
@@ -43,8 +42,16 @@ include_recipe 'php83::module_sqlsrv'
 include_recipe 'php83::module_sybase'
 include_recipe 'php83::module_xml'
 include_recipe 'php83::module_zip'
-include_recipe 'composer::composer-only'
 include_recipe 'git'
+
+remote_file '/usr/local/bin/composer' do
+  source "https://getcomposer.org/download/#{node['dreamfactory']['composer']['version']}/composer.phar"
+  checksum node['dreamfactory']['composer']['sha256']
+  owner 'root'
+  group 'root'
+  mode '0755'
+  action :create
+end
 
 include_recipe 'c2d-config::create-self-signed-certificate'
 
