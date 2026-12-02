@@ -42,3 +42,29 @@ actions:
     expect:
       stdout:
         matches: '(?m)^# TYPE process_cpu_seconds_total counter$'
+
+- name: Superset config is stored in a Secret with a dedicated SECRET_KEY
+  bashTest:
+    script: |-
+      set -euo pipefail
+      if kubectl get configmap superset-configmap -n "${NAMESPACE}" >/dev/null 2>&1; then
+        echo "ERROR: Legacy superset-configmap ConfigMap still exists" >&2
+        exit 1
+      fi
+      cm_json="$(kubectl get configmaps -n "${NAMESPACE}" -l "app.kubernetes.io/name=${APP_INSTANCE_NAME}" -o json)"
+      if printf '%s' "${cm_json}" | grep -qE 'superset_config\.py|SECRET_KEY|SQLALCHEMY_DATABASE_URI|CACHE_REDIS_URL'; then
+        echo "ERROR: Found sensitive Superset config in a ConfigMap" >&2
+        exit 1
+      fi
+      cfg="$(kubectl get secret "${APP_INSTANCE_NAME}-superset-config" -n "${NAMESPACE}" -o jsonpath='{.data.superset_config\.py}' | base64 -d)"
+      pg_pw="$(kubectl get secret "${APP_INSTANCE_NAME}-postgresql-secret" -n "${NAMESPACE}" -o jsonpath='{.data.password}' | base64 -d)"
+      secret_key="$(printf '%s\n' "${cfg}" | sed -n "s/^SECRET_KEY = '\(.*\)'$/\1/p")"
+      test -n "${secret_key}"
+      test "${#secret_key}" -ge 32
+      test "${secret_key}" != "${pg_pw}"
+      echo "OK"
+    expect:
+      exitCode:
+        equals: 0
+      stdout:
+        contains: 'OK'

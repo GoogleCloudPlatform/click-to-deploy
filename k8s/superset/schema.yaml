@@ -91,6 +91,14 @@ properties:
         length: 10
         includeSymbols: False
         base64: False
+  superset.secretKey:
+    type: string
+    x-google-marketplace:
+      type: GENERATED_PASSWORD
+      generatedPassword:
+        length: 42
+        includeSymbols: False
+        base64: True
   redis.password:
     type: string
     x-google-marketplace:
