@@ -177,6 +177,12 @@ If you want a gossip encryption key for Consul, create and configure it now:
 export CONSUL_GOSSIP_KEY=$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w 16 | head -n 1 | tr -d '\n' | base64)
 ```
 
+Generate a Consul ACL bootstrap token (UUID format):
+
+```shell
+export CONSUL_ACL_BOOTSTRAP_TOKEN=$(uuidgen | tr '[:upper:]' '[:lower:]')
+```
+
 The following inputs are all optional. They enable you to set resource limits and requests for your Consul client and server.
 
 ```shell
@@ -250,6 +256,7 @@ helm template "${APP_INSTANCE_NAME}" chart/consul \
   --set client.ServiceAccount=${CONSUL_CLIENT_SERVICE_ACCOUNT} \
   $( [[ -n "${SERVER_STORAGE}" ]] && echo "--set server.storage=${SERVER_STORAGE}" ) \
   --set global.gossipEncryption.CreateSecretWithKey=${CONSUL_GOSSIP_KEY:-null} \
+  --set global.acls.bootstrapToken=${CONSUL_ACL_BOOTSTRAP_TOKEN} \
   --set metrics.exporter.enabled=${METRICS_EXPORTER_ENABLED:-false} \
   $( [[ -n "${REPLICAS}" ]] && echo "--set server.replicas=${REPLICAS}" ) \
   $( [[ -n "${SERVER_RESOURCES_LIMITS_CPU}" ]] && echo "--set server.resources.limits.cpu=${SERVER_RESOURCES_LIMITS_CPU}" ) \
@@ -300,10 +307,13 @@ Now you can access the Consul tool. For example, to get Consul's version info:
 kubectl exec -it <pod name> --namespace "${NAMESPACE}" -- consul version
 ```
 
-### Access Consul client directly in cluster
+### Access Consul API in cluster
 
-By default, the Consul client runs on every Kubernetes node in a cluster. To access the Consul client port, you can
-connect directly to host IP:8500
+Consul ACLs are enabled with a default-deny policy, and Consul client agents bind only to
+loopback (`127.0.0.1`) without hostPort exposure. Pods in the namespace should access the
+Consul HTTP API through the namespaced ClusterIP Service (`${APP_INSTANCE_NAME}-consul-ui`
+on port 80, or `${APP_INSTANCE_NAME}-consul-server` on port 8500) using the ACL token
+stored in the `${APP_INSTANCE_NAME}-consul-acl-token` Secret.
 
 Example of pod:
 ```yaml
@@ -316,18 +326,19 @@ spec:
     - name: consul-example
       image: alpine
       env:
-        - name: HOST_IP
+        - name: CONSUL_HTTP_ADDR
+          value: "http://consul-1-consul-ui.default.svc"
+        - name: CONSUL_HTTP_TOKEN
           valueFrom:
-            fieldRef:
-              fieldPath: status.hostIP
+            secretKeyRef:
+              name: consul-1-consul-acl-token
+              key: token
       command:
         - "/bin/sh"
         - "-ec"
         - |
-            export CONSUL_HTTP_ADDR="${HOST_IP}:8500"
-            echo ${CONSUL_HTTP_ADDR}
             apk add curl
-            curl -v ${CONSUL_HTTP_ADDR}
+            curl -sf -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" "${CONSUL_HTTP_ADDR}/v1/status/leader"
   restartPolicy: Never
 ```
 
@@ -335,9 +346,8 @@ spec:
 
 By default, the application does not have an external IP address. To create one, run the following command:
 
-> **WARNING:** This command exposes Consul externally, without any authentication
-> or encryption enabled. Using such a configuration in
-> production environments is not recommended.
+> **WARNING:** This command exposes Consul externally without TLS encryption enabled.
+> Using such a configuration in production environments is not recommended.
 
 ```shell
 kubectl patch svc "${APP_INSTANCE_NAME}-consul-ui" \
@@ -351,6 +361,14 @@ The Consul UI will be available at [http://localhost:8500/](http://localhost:850
 
 ```shell
 kubectl port-forward svc/${APP_INSTANCE_NAME}-consul-ui --namespace ${NAMESPACE} 8500:80
+```
+
+Retrieve the Consul ACL bootstrap token to log in to the UI or call the HTTP API:
+
+```shell
+export CONSUL_HTTP_TOKEN=$(kubectl get secret "${APP_INSTANCE_NAME}-consul-acl-token" \
+  --namespace "${NAMESPACE}" \
+  -o jsonpath='{.data.token}' | base64 --decode)
 ```
 
 
@@ -375,17 +393,20 @@ The following steps are based on the [Consul documentation](https://www.consul.i
 
 ## Backup Consul data to your local environment
 
-First, you need to enable local access to the Consul UI:
+First, retrieve the ACL bootstrap token and enable local access to the Consul UI:
 
 ```shell
 export APP_INSTANCE_NAME=consul-1
+export CONSUL_HTTP_TOKEN=$(kubectl get secret "${APP_INSTANCE_NAME}-consul-acl-token" \
+  --namespace "${NAMESPACE}" \
+  -o jsonpath='{.data.token}' | base64 --decode)
 kubectl port-forward svc/${APP_INSTANCE_NAME}-consul-ui --namespace ${NAMESPACE} 8500:80
 ```
 
 When port-forwarding is ready, you can run HTTP requests to the Consul API to create a snapshot:
 
 ```shell
-curl http://127.0.0.1:8500/v1/snapshot -o snapshot.tgz
+curl -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" http://127.0.0.1:8500/v1/snapshot -o snapshot.tgz
 ```
 
 ## Restore Consul data on a running cluster
@@ -394,7 +415,7 @@ Prepare port-forwarding similarly to how you prepared for the [backup step](#bac
 To push your snapshot to the Consul server, run the following command:
 
 ```shell
-curl --request PUT --data-binary @snapshot.tgz http://127.0.0.1:8500/v1/snapshot
+curl -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" --request PUT --data-binary @snapshot.tgz http://127.0.0.1:8500/v1/snapshot
 ```
 
 # Upgrading the app

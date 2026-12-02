@@ -53,6 +53,14 @@ properties:
        generatedPassword:
          length: 16
          base64: True
+  global.acls.bootstrapToken:
+    type: string
+    x-google-marketplace:
+      type: GENERATED_PASSWORD
+      generatedPassword:
+        length: 32
+        includeSymbols: False
+        base64: False
   global.datacenter:
     type: string
     title: Datacenter name

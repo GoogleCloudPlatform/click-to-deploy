@@ -17,6 +17,10 @@ global:
     # As a convenience, Consul provides the consul keygen command to
     # generate a cryptographically suitable key: 'consul keygen'
     CreateSecretWithKey: null
+  # Access Control Lists (ACLs) configuration. ACLs are enabled with a default
+  # deny policy; bootstrapToken is required and stored in a Kubernetes Secret.
+  acls:
+    bootstrapToken: null
 
 server:
   replicas: 3

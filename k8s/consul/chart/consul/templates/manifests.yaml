@@ -26,7 +26,14 @@ metadata:
     app.kubernetes.io/component: consul-client
 data:
   extra-from-values.json: |-
-    {}
+    {
+      "acl": {
+        "enabled": true,
+        "default_policy": "deny",
+        "down_policy": "extend-cache",
+        "enable_token_persistence": true
+      }
+    }
 ---
 # ConfigMap with extra configuration specified directly to the chart
 # for servers agents only.
@@ -39,7 +46,14 @@ metadata:
     app.kubernetes.io/component: consul-server
 data:
   extra-from-values.json: |-
-    {}
+    {
+      "acl": {
+        "enabled": true,
+        "default_policy": "deny",
+        "down_policy": "extend-cache",
+        "enable_token_persistence": true
+      }
+    }
 ---
 # Service for Consul DNS.
 apiVersion: v1
@@ -64,11 +78,9 @@ spec:
     app.kubernetes.io/component: consul-client
     hasDNS: "true"
 ---
-# Headless service for Consul server DNS entries. This service should only
-# point to Consul servers. For access to an agent, one should assume that
-# the agent is installed locally on the node and the NODE_IP should be used.
-# If the node can't run a Consul agent, then this service can be used to
-# communicate directly to a server agent.
+# Headless service for Consul server DNS entries and in-cluster server API
+# access. Clients in the namespace should communicate with Consul through this
+# service or the consul-ui ClusterIP service.
 apiVersion: v1
 kind: Service
 metadata:

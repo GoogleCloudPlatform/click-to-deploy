@@ -1,25 +1,53 @@
 actions:
 - name: Consul have a leader of cluster
   bashTest:
-    script: curl ${APP_INSTANCE_NAME}-consul-ui.${NAMESPACE}.svc/v1/status/leader
+    script: |-
+      curl -sf -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" "http://${APP_INSTANCE_NAME}-consul-ui.${NAMESPACE}.svc/v1/status/leader"
     expect:
       stdout:
         match: '.+:8300'
       exitCode:
         equals: 0
+- name: Unauthenticated KV write is denied by ACL policy
+  bashTest:
+    script: |-
+      curl -s -o /dev/null -w '%{http_code}' --request PUT --data 'Unauth_value' "http://${APP_INSTANCE_NAME}-consul-ui.${NAMESPACE}.svc/v1/kv/unauth-key"
+    expect:
+      stdout:
+        matches: '^403$'
+      exitCode:
+        equals: 0
 - name: Try to store key to Consul
   bashTest:
-    script: curl -v --request PUT --data 'Value_to_store' ${APP_INSTANCE_NAME}-consul-ui.${NAMESPACE}.svc/v1/kv/my-key
+    script: |-
+      curl -v -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" --request PUT --data 'Value_to_store' "http://${APP_INSTANCE_NAME}-consul-ui.${NAMESPACE}.svc/v1/kv/my-key"
     expect:
       stderr:
         matches: 'HTTP/1.1 200 OK'
       exitCode:
         equals: 0
+- name: Unauthenticated KV read is denied by ACL policy
+  bashTest:
+    script: |-
+      curl -s -o /dev/null -w '%{http_code}' "http://${APP_INSTANCE_NAME}-consul-ui.${NAMESPACE}.svc/v1/kv/my-key?raw"
+    expect:
+      stdout:
+        matches: '^403$'
+      exitCode:
+        equals: 0
 - name: Try to get value of key from Consul
   bashTest:
-    script: curl ${APP_INSTANCE_NAME}-consul-ui.${NAMESPACE}.svc/v1/kv/my-key?raw
+    script: |-
+      curl -sf -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" "http://${APP_INSTANCE_NAME}-consul-ui.${NAMESPACE}.svc/v1/kv/my-key?raw"
     expect:
       stdout:
         matches: 'Value_to_store'
+      exitCode:
+        equals: 0
+- name: Consul HTTP API is not exposed on node hostPort 8500
+  bashTest:
+    script: |-
+      ! curl -sf --connect-timeout 3 "http://${HOST_IP}:8500/v1/status/leader"
+    expect:
       exitCode:
         equals: 0

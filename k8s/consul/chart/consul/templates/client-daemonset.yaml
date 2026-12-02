@@ -31,6 +31,12 @@ spec:
         - name: config
           configMap:
             name: {{ .Release.Name }}-consul-client-config
+        - name: acl
+          secret:
+            secretName: {{ .Release.Name }}-consul-acl-token
+            items:
+              - key: client-acl-tokens.json
+                path: client-acl-tokens.json
       containers:
         - name: consul
           image: {{ .Values.global.image | quote }}
@@ -48,6 +54,7 @@ spec:
                 fieldRef:
                   fieldPath: spec.nodeName
             {{- include "consul.gossipEncryption.env" . | nindent 12 }}
+            {{- include "consul.acl.env" . | nindent 12 }}
           resources:
             {{- toYaml .Values.server.resources | trim | nindent 12 }}
           command:
@@ -60,8 +67,9 @@ spec:
                 -node="${NODE}" \
                 -advertise="${POD_IP}" \
                 -bind=0.0.0.0 \
-                -client=0.0.0.0 \
+                -client=127.0.0.1 \
                 -config-dir=/consul/config \
+                -config-file=/consul/acl/client-acl-tokens.json \
                 -datacenter={{ .Values.global.datacenter }} \
                 -data-dir=/consul/data \
                 {{- if (and .Values.global.gossipEncryption.secretName .Values.global.gossipEncryption.secretKey) }}
@@ -79,6 +87,9 @@ spec:
               mountPath: /consul/data
             - name: config
               mountPath: /consul/config
+            - name: acl
+              mountPath: /consul/acl
+              readOnly: true
           lifecycle:
             preStop:
               exec:
@@ -88,10 +99,8 @@ spec:
                 - consul leave
           ports:
             - containerPort: 8500
-              hostPort: 8500
               name: http
             - containerPort: 8502
-              hostPort: 8502
               name: grpc
             - containerPort: 8301
               name: serflan
@@ -111,5 +120,5 @@ spec:
                 - "/bin/sh"
                 - "-ec"
                 - |
-                  curl http://127.0.0.1:8500/v1/status/leader 2>/dev/null | \
+                  curl -sf -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" http://127.0.0.1:8500/v1/status/leader 2>/dev/null | \
                        grep -E '".+"'

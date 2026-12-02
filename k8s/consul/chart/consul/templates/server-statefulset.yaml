@@ -49,6 +49,12 @@ spec:
         - name: config
           configMap:
             name: {{ .Release.Name }}-consul-server-config
+        - name: acl
+          secret:
+            secretName: {{ .Release.Name }}-consul-acl-token
+            items:
+              - key: server-acl-tokens.json
+                path: server-acl-tokens.json
       containers:
         - name: consul
           image: {{ .Values.global.image | quote }}
@@ -62,6 +68,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.namespace
             {{- include "consul.gossipEncryption.env" . | nindent 12 }}
+            {{- include "consul.acl.env" . | nindent 12 }}
           resources:
             {{- toYaml .Values.server.resources | trim | nindent 12 }}
           command:
@@ -76,6 +83,7 @@ spec:
                 -bootstrap-expect={{ .Values.server.replicas }} \
                 -client=0.0.0.0 \
                 -config-dir=/consul/config \
+                -config-file=/consul/acl/server-acl-tokens.json \
                 -datacenter={{ .Values.global.datacenter }} \
                 -data-dir=/consul/data \
                 -domain={{ .Values.global.domain }} \
@@ -91,6 +99,9 @@ spec:
               mountPath: /consul/data
             - name: config
               mountPath: /consul/config
+            - name: acl
+              mountPath: /consul/acl
+              readOnly: true
           lifecycle:
             preStop:
               exec:
@@ -119,7 +130,7 @@ spec:
                 - "/bin/sh"
                 - "-ec"
                 - |
-                  curl http://127.0.0.1:8500/v1/status/leader 2>/dev/null | \
+                  curl -sf -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" http://127.0.0.1:8500/v1/status/leader 2>/dev/null | \
                        grep -E '".+"'
             failureThreshold: 2
             initialDelaySeconds: 5
