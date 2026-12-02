@@ -13,15 +13,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-include_recipe 'php81'
-include_recipe 'php81::module_libapache2'
-include_recipe 'php81::module_simplexml'
-include_recipe 'php81::module_xmlrpc'
-include_recipe 'php81::module_redis'
-include_recipe 'php81::module_mysql'
-include_recipe 'php81::module_dom'
-include_recipe 'php81::module_zip'
-include_recipe 'composer::composer2'
+include_recipe 'php83'
+include_recipe 'php83::module_libapache2'
+include_recipe 'php83::module_simplexml'
+include_recipe 'php83::module_xmlrpc'
+include_recipe 'php83::module_redis'
+include_recipe 'php83::module_mysql'
+include_recipe 'php83::module_dom'
+include_recipe 'php83::module_zip'
+include_recipe 'php83::module_intl'
+include_recipe 'php83::module_mbstring'
+include_recipe 'php83::module_fileinfo'
 include_recipe 'mautic::ospo'
 
 include_recipe 'git'
@@ -32,8 +34,6 @@ include_recipe 'apache2::ipv4-listen'
 include_recipe 'apache2::mod-rewrite'
 include_recipe 'apache2::rm-index'
 include_recipe 'apache2::security-config'
-
-include_recipe 'nodejs::default_nodejs16'
 
 package 'Install packages' do
   package_name node['mautic']['packages']
@@ -60,10 +60,23 @@ bash 'MySQL configuration' do
 })
 end
 
-git '/var/www/html/mautic' do
-  repository 'https://github.com/mautic/mautic.git'
-  revision node['mautic']['version']
-  action :checkout
+remote_file '/tmp/mautic.zip' do
+  source "https://github.com/mautic/mautic/releases/download/#{node['mautic']['version']}/#{node['mautic']['version']}.zip"
+  checksum node['mautic']['sha256']
+  action :create
+end
+
+bash 'install mautic' do
+  user 'root'
+  code <<-EOH
+mkdir -p /var/www/html/mautic
+unzip -qo /tmp/mautic.zip -d /var/www/html/mautic
+chown -R ${user}:${user} /var/www/html/mautic
+rm -f /tmp/mautic.zip
+EOH
+  environment({
+    'user' => node['mautic']['user'],
+  })
 end
 
 template '/etc/apache2/sites-available/000-default.conf' do
@@ -75,17 +88,8 @@ template '/etc/cron.d/mautic' do
   mode '0644'
 end
 
-bash 'install requirements' do
-  user 'root'
-  cwd '/var/www/html/mautic/'
-  code <<-EOH
-composer install -n
-chown -R ${user}:${user} ../mautic
-EOH
-  environment({
-  'user' => node['mautic']['user'],
-
-})
+service 'apache2' do
+  action :restart
 end
 
 # Download licenses/source code for OSPO

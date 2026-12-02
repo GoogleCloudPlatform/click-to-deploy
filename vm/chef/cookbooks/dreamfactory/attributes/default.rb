@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-default['dreamfactory']['version'] = '6.3.0'
+default['dreamfactory']['version'] = '7.8.0'
+default['dreamfactory']['composer']['version'] = '2.11.3'
+default['dreamfactory']['composer']['sha256'] = '04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec'
 default['dreamfactory']['db']['name'] = 'dreamfactory'
 default['dreamfactory']['packages'] = [
   'git',
@@ -23,22 +25,13 @@ default['dreamfactory']['packages'] = [
   'ca-certificates',
   'apt-transport-https',
   'lsof',
-  'mcrypt',
-  'libmcrypt-dev',
-  'libreadline-dev',
   'wget',
   'sudo',
   'nginx',
-  'build-essential',
-  'unixodbc-dev',
-  'gcc',
-  'cmake',
-  'jq',
   'libaio1',
-  'php-pear',
 ]
 
-default['php81']['distribution'] = 'bookworm'
+default['php83']['distribution'] = 'bookworm'
 default['nginx']['repo']['distribution'] = 'bookworm'
 default['mysql']['apt']['file'] = 'mysql-apt-config_0.8.36-1_all.deb'
 default['mysql']['apt']['md5'] = '9698a5d5980c16b79673318330607993'
