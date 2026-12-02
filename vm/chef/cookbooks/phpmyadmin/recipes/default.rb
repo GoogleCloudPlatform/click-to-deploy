@@ -34,16 +34,50 @@ remote_file '/tmp/phpmyadmin.zip' do
   action :create
 end
 
+remote_file '/tmp/composer.phar' do
+  source "https://getcomposer.org/download/#{node['phpmyadmin']['composer']['version']}/composer.phar"
+  checksum node['phpmyadmin']['composer']['sha256']
+  owner 'root'
+  group 'root'
+  mode '0755'
+  action :create
+end
+
 bash 'Extract phpMyAdmin' do
   version = node['phpmyadmin']['version']
   user 'root'
   cwd '/tmp'
   code <<-EOH
-    unzip /tmp/phpmyadmin.zip \
-      -d /tmp/phpmyadmin \
-    && mv /tmp/phpmyadmin/phpMyAdmin-#{version}-all-languages/ /opt/c2d/downloads/phpmyadmin \
-    && rm -f /tmp/phpmyadmin.zip
+    set -euo pipefail
+    rm -rf /tmp/phpmyadmin /opt/c2d/downloads/phpmyadmin
+    mkdir -p /opt/c2d/downloads
+    unzip -q /tmp/phpmyadmin.zip -d /tmp/phpmyadmin
+    test -d "/tmp/phpmyadmin/phpMyAdmin-#{version}-all-languages"
+    mv "/tmp/phpmyadmin/phpMyAdmin-#{version}-all-languages" /opt/c2d/downloads/phpmyadmin
+    rm -rf /tmp/phpmyadmin /tmp/phpmyadmin.zip
+
+    # Official phpMyAdmin 5.2.3 archives lock dependencies against PHP 7.2.5,
+    # bundling twig/twig v3.11.3 (vulnerable to CVE-2026-46633, fixed in 3.26.0).
+    # Re-lock production dependencies for PHP 8.3 with pinned twig/twig and drop
+    # dev-only metadata from composer.lock.
+    cd /opt/c2d/downloads/phpmyadmin
+    php -r '
+      $c = json_decode(file_get_contents("composer.json"), true, 512, JSON_THROW_ON_ERROR);
+      unset($c["require-dev"]);
+      $c["repositories"] = array_values(array_filter(
+        $c["repositories"] ?? [],
+        static fn($r) => ($r["type"] ?? "") !== "github"
+      ));
+      $c["require"]["twig/twig"] = getenv("TWIG_VERSION");
+      file_put_contents("composer.json", json_encode($c, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);
+    '
+    COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 \
+      php /tmp/composer.phar update --no-interaction --no-dev --optimize-autoloader
+    rm -rf /tmp/composer.phar /root/.cache/composer
 EOH
+  environment({
+    'TWIG_VERSION' => node['phpmyadmin']['twig']['version'],
+  })
 end
 
 c2d_startup_script 'phpmyadmin-setup'
