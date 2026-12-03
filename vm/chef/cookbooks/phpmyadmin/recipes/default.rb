@@ -18,6 +18,8 @@
 # Download phpmyadmin and dependencies to /opt/c2d/downloads/phpmyadmin
 # This allows us to install the package even after an apt-get clean
 
+require 'json'
+
 apt_update do
   action :update
 end
@@ -45,6 +47,8 @@ end
 
 bash 'Extract phpMyAdmin' do
   version = node['phpmyadmin']['version']
+  pins = node['phpmyadmin']['composer_pins']
+  pinned_packages = pins.keys.join(' ')
   user 'root'
   cwd '/tmp'
   code <<-EOH
@@ -56,28 +60,42 @@ bash 'Extract phpMyAdmin' do
     mv "/tmp/phpmyadmin/phpMyAdmin-#{version}-all-languages" /opt/c2d/downloads/phpmyadmin
     rm -rf /tmp/phpmyadmin /tmp/phpmyadmin.zip
 
-    # Official phpMyAdmin 5.2.3 archives lock dependencies against PHP 7.2.5,
-    # bundling twig/twig v3.11.3 (vulnerable to CVE-2026-46633, fixed in 3.26.0).
-    # Re-lock production dependencies for PHP 8.3 with pinned twig/twig and drop
-    # dev-only metadata from composer.lock.
+    # Official phpMyAdmin 5.2.3 archives bundle 5 optional runtime packages
+    # (PDF export and 2FA/U2F/WebAuthn) in composer.lock "packages" even though
+    # composer.json lists them under require-dev. Promote them to require so
+    # --no-dev keeps them, drop dev-only packages-dev metadata, and run a
+    # targeted update for only the pinned CVE-affected packages so the remaining
+    # upstream lockfile stays reproducible across builds.
     cd /opt/c2d/downloads/phpmyadmin
     php -r '
       $c = json_decode(file_get_contents("composer.json"), true, 512, JSON_THROW_ON_ERROR);
+      foreach ([
+        "tecnickcom/tcpdf",
+        "pragmarx/google2fa-qrcode",
+        "bacon/bacon-qr-code",
+        "code-lts/u2f-php-server",
+        "web-auth/webauthn-lib",
+      ] as $n) {
+        if (isset($c["require-dev"][$n])) {
+          $c["require"][$n] = $c["require-dev"][$n];
+        }
+      }
       unset($c["require-dev"]);
       $c["repositories"] = array_values(array_filter(
         $c["repositories"] ?? [],
         static fn($r) => ($r["type"] ?? "") !== "github"
       ));
-      $c["require"]["twig/twig"] = getenv("TWIG_VERSION");
+      foreach (json_decode(getenv("COMPOSER_PINS"), true, 512, JSON_THROW_ON_ERROR) as $pkg => $ver) {
+        $c["require"][$pkg] = $ver;
+      }
       file_put_contents("composer.json", json_encode($c, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);
     '
     COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 \
-      php /tmp/composer.phar update --no-interaction --no-dev --optimize-autoloader
+      php /tmp/composer.phar update #{pinned_packages} \
+        --no-interaction --no-dev --no-scripts --no-plugins --optimize-autoloader
     rm -rf /tmp/composer.phar /root/.cache/composer
 EOH
-  environment({
-    'TWIG_VERSION' => node['phpmyadmin']['twig']['version'],
-  })
+  environment({ 'COMPOSER_PINS' => JSON.generate(pins) })
 end
 
 c2d_startup_script 'phpmyadmin-setup'

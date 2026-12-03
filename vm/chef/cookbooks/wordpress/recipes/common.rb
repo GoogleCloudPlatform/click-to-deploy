@@ -32,7 +32,8 @@ include_recipe 'c2d-config::create-self-signed-certificate'
 
 # Reference: http://wp-cli.org/#installing
 remote_file '/usr/local/bin/wp' do
-  source node['wordpress']['cli']['url']
+  cli_version = node['wordpress']['cli']['version']
+  source "https://github.com/wp-cli/wp-cli/releases/download/v#{cli_version}/wp-cli-#{cli_version}.phar"
   checksum node['wordpress']['cli']['sha256']
   owner 'root'
   group 'root'
