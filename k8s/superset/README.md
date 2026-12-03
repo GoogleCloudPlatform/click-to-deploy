@@ -212,6 +212,9 @@ export POSTGRESQL_DB_PASSWORD="$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w
 
 # Set redis-server password
 export REDIS_PASSWORD="$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w 20 | head -n 1 | tr -d '\n' | base64)"
+
+# Set Superset SECRET_KEY (signs sessions and encrypts saved database credentials)
+export SUPERSET_SECRET_KEY="$(openssl rand -base64 42)"
 ```
 
 #### Create TLS certificate for Superset
@@ -257,6 +260,7 @@ helm template "${APP_INSTANCE_NAME}" chart/superset \
   --set postgresql.serviceAccount="$POSTGRESQL_SERVICE_ACCOUNT" \
   --set superset.image.tag="${TAG}" \
   --set superset.password="${SUPERSET_PASSWORD}" \
+  --set superset.secretKey="${SUPERSET_SECRET_KEY}" \
   --set superset.persistence.size="${SUPERSET_PERSISTENT_DISK_SIZE}" \
   --set enablePublicServiceAndIngress="${PUBLIC_SERVICE_AND_INGRESS_ENABLED}" \
   --set postgresql.image="$IMAGE_POSTGRESQL" \
@@ -388,6 +392,28 @@ The [superset-docker](https://www.github.com/GoogleCloudPlatform/superset-docker
 ```shell
 kubectl --namespace "${NAMESPACE}" exec -it "${POD_NAME}" --container superset -- pip install apache-superset --upgrade
 ```
+
+## Upgrading from an earlier version
+
+Earlier releases of this chart stored `superset_config.py` in a `superset-configmap` ConfigMap and used the PostgreSQL password as `SECRET_KEY`. Moving `superset_config.py` into the `${APP_INSTANCE_NAME}-superset-config` Secret with a dedicated `SECRET_KEY` invalidates existing login sessions and changes the key Superset uses to decrypt saved database connection credentials.
+
+If you upgrade an existing installation by applying the updated manifest:
+
+1. Delete the legacy `superset-configmap` ConfigMap (`kubectl apply` does not prune it automatically):
+
+   ```shell
+   kubectl delete configmap superset-configmap --namespace "${NAMESPACE}" --ignore-not-found
+   ```
+
+2. Re-encrypt saved database connection credentials in the Superset pod using your previous `SECRET_KEY` (the PostgreSQL password from the prior release), or set `PREVIOUS_SECRET_KEY` in the Superset configuration before running the command:
+
+   ```shell
+   kubectl --namespace "${NAMESPACE}" exec -it "${APP_INSTANCE_NAME}-superset-0" --container superset -- \
+     superset re-encrypt-secrets --previous_secret_key "<OLD_SECRET_KEY>"
+   ```
+
+3. Consider rotating the PostgreSQL and Redis passwords, since they were previously stored in the legacy ConfigMap.
+
 # Uninstall the app
 
 ## Using the Google Cloud Console

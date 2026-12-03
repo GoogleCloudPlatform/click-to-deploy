@@ -4,6 +4,7 @@ superset:
     tag: null
   user: admin
   password: null
+  secretKey: null
   persistence:
     size: 10Gi
     storageClass: null
