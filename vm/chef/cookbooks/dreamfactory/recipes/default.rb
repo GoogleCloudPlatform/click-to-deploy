@@ -18,30 +18,40 @@ include_recipe 'mysql::version-8.0-embedded'
 include_recipe 'nginx'
 include_recipe 'redis::standalone'
 
-include_recipe 'php81'
-include_recipe 'php81::module_bcmath'
-include_recipe 'php81::module_cli'
-include_recipe 'php81::module_dev'
-include_recipe 'php81::module_curl'
-include_recipe 'php81::module_fpm'
-include_recipe 'php81::module_http'
-include_recipe 'php81::module_interbase'
-include_recipe 'php81::module_ldap'
-include_recipe 'php81::module_mbstring'
-include_recipe 'php81::module_mongodb'
-include_recipe 'php81::module_mysql'
-include_recipe 'php81::module_odbc'
-include_recipe 'php81::module_opcache'
-include_recipe 'php81::module_pdo'
-include_recipe 'php81::module_raphf'
-include_recipe 'php81::module_soap'
-include_recipe 'php81::module_sqlite'
-include_recipe 'php81::module_simplexml'
-include_recipe 'php81::module_sybase'
-include_recipe 'php81::module_xml'
-include_recipe 'php81::module_zip'
-include_recipe 'composer::composer2'
+include_recipe 'php83'
+include_recipe 'php83::module_bcmath'
+include_recipe 'php83::module_cli'
+include_recipe 'php83::module_curl'
+include_recipe 'php83::module_fpm'
+include_recipe 'php83::module_http'
+include_recipe 'php83::module_igbinary'
+include_recipe 'php83::module_interbase'
+include_recipe 'php83::module_ldap'
+include_recipe 'php83::module_mbstring'
+include_recipe 'php83::module_mcrypt'
+include_recipe 'php83::module_mongodb'
+include_recipe 'php83::module_mysql'
+include_recipe 'php83::module_odbc'
+include_recipe 'php83::module_opcache'
+include_recipe 'php83::module_pdo_sqlsrv'
+include_recipe 'php83::module_raphf'
+include_recipe 'php83::module_soap'
+include_recipe 'php83::module_sqlite'
+include_recipe 'php83::module_simplexml'
+include_recipe 'php83::module_sqlsrv'
+include_recipe 'php83::module_sybase'
+include_recipe 'php83::module_xml'
+include_recipe 'php83::module_zip'
 include_recipe 'git'
+
+remote_file '/usr/local/bin/composer' do
+  source "https://getcomposer.org/download/#{node['dreamfactory']['composer']['version']}/composer.phar"
+  checksum node['dreamfactory']['composer']['sha256']
+  owner 'root'
+  group 'root'
+  mode '0755'
+  action :create
+end
 
 include_recipe 'c2d-config::create-self-signed-certificate'
 
@@ -52,17 +62,6 @@ end
 package 'install_packages' do
   package_name node['dreamfactory']['packages']
   action :install
-end
-
-bash 'Install Pear Packages' do
-  user 'root'
-  code <<-EOH
-  DEBIAN_FRONTEND=noninteractive pecl channel-update pecl.php.net && \
-    echo '' | pecl install --force mcrypt && \
-    echo '' | pecl install --force igbinary && \
-    echo '' | pecl install --force sqlsrv-5.11.1 && \
-    echo '' | pecl install --force pdo_sqlsrv-5.11.1
-EOH
 end
 
 cookbook_file '/etc/nginx/sites-available/dreamfactory.conf' do
@@ -84,19 +83,6 @@ bash 'Copy DreamFactory to the production folder' do
   code <<-EOH
     cp -rf /usr/src/dreamfactory/ /opt/
 EOH
-end
-
-# Copy and install the front end
-cookbook_file '/opt/c2d/setup-frontend' do
-  source 'setup-frontend'
-  owner 'root'
-  group 'root'
-  mode 0755
-  action :create
-end
-
-execute 'install_frontend' do
-  command '/opt/c2d/setup-frontend'
 end
 
 cookbook_file '/opt/c2d/dreamfactory-utils' do

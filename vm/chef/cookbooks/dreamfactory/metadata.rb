@@ -14,8 +14,7 @@
 
 name 'dreamfactory'
 depends 'git'
-depends 'composer'
-depends 'php81'
+depends 'php83'
 depends 'nginx'
 depends 'mysql'
 depends 'redis'
