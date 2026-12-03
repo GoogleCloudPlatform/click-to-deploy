@@ -40,3 +40,31 @@ Inject additional parameter to cmd if gossipEncryption is enabled
 -encrypt="${GOSSIP_KEY}" \
 {{ end }}
 {{- end }}
+
+{{/*
+Resolve the Consul ACL bootstrap token as a valid UUID.
+Accepts an explicit UUID directly; otherwise deterministically derives an
+RFC 4122 UUIDv4 from the generated password so Consul's initial_management
+UUID format requirement is always satisfied.
+*/}}
+{{- define "consul.acl.bootstrapToken" -}}
+{{- $acls := default dict .Values.global.acls -}}
+{{- $raw := required "global.acls.bootstrapToken must be set to bootstrap Consul ACLs" $acls.bootstrapToken | toString -}}
+{{- if regexMatch "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" $raw -}}
+{{- lower $raw -}}
+{{- else -}}
+{{- $h := sha256sum $raw -}}
+{{- printf "%s-%s-4%s-8%s-%s" (substr 0 8 $h) (substr 8 12 $h) (substr 13 16 $h) (substr 17 20 $h) (substr 20 32 $h) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Define CONSUL_HTTP_TOKEN environment variable from the ACL Secret.
+*/}}
+{{- define "consul.acl.env" -}}
+- name: CONSUL_HTTP_TOKEN
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Release.Name }}-consul-acl-token
+      key: token
+{{- end -}}

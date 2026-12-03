@@ -25,6 +25,15 @@ spec:
       valueFrom:
         fieldRef:
           fieldPath: metadata.namespace
+    - name: HOST_IP
+      valueFrom:
+        fieldRef:
+          fieldPath: status.hostIP
     - name: APP_INSTANCE_NAME
       value: {{ .Release.Name }}
+    - name: CONSUL_HTTP_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: {{ .Release.Name }}-consul-acl-token
+          key: token
   restartPolicy: Never

@@ -39,6 +39,17 @@ spec:
 
       Read more about authentication credentials [here](https://cloud.google.com/kubernetes-engine/docs/quickstart#get_authentication_credentials_for_the_cluster) for more information.
 
+      # Retrieve the Consul ACL bootstrap token (operators only)
+
+      ACLs are enabled with a default-deny policy. Keep the bootstrap management token
+      for cluster operators (UI login, backups, and managing ACL policies/tokens):
+
+      ```shell
+      export CONSUL_HTTP_TOKEN=$(kubectl get secret {{ .Release.Name }}-consul-acl-token \
+        --namespace {{ .Values.namespace }} \
+        -o jsonpath='{.data.token}' | base64 --decode)
+      ```
+
       # Get access to the Consul UI
 
       Run the following command to start port forwarding:
@@ -47,21 +58,43 @@ spec:
       kubectl port-forward svc/{{ .Release.Name }}-consul-ui --namespace {{ .Values.namespace }} 8500:80
       ```
 
-      Then, access the Consul UI by using the following link: [http://localhost:8500](http://localhost:8500)
+      Then, access the Consul UI by using the following link: [http://localhost:8500](http://localhost:8500) and log in with `CONSUL_HTTP_TOKEN`.
 
-      # Get access to the Consul API at every Kubernetes node, localy
+      # Get access to the Consul API in cluster
 
-      By default, Consul clients run on every Kubernetes node in cluster.
-      To access the Consul client port, you can connect directly to HOST_IP:8500
-
-      Value of hostIP can be provided as environment in container:
+      Do not mount the bootstrap management token into application pods. Instead, create a
+      least-privilege ACL policy and token for each application and store it in the
+      application's own Kubernetes Secret:
 
       ```shell
+      kubectl exec {{ .Release.Name }}-consul-server-0 -c consul --namespace {{ .Values.namespace }} -- \
+        consul acl policy create \
+          -name "app-kv" \
+          -rules 'key_prefix "app/" { policy = "write" }'
+
+      APP_TOKEN=$(kubectl exec {{ .Release.Name }}-consul-server-0 -c consul --namespace {{ .Values.namespace }} -- \
+        consul acl token create \
+          -description "Scoped KV token for application" \
+          -policy-name "app-kv" | awk '/^SecretID:/ {print $2}')
+
+      kubectl create secret generic consul-app-token \
+        --namespace {{ .Values.namespace }} \
+        --from-literal=token="${APP_TOKEN}"
+      ```
+
+      Pods in the namespace can then connect to the Consul HTTP API through the namespaced
+      ClusterIP Service `{{ .Release.Name }}-consul-ui` (port 80) or headless service
+      `{{ .Release.Name }}-consul-server` (port 8500) using the application's Secret:
+
+      ```yaml
       env:
-        - name: HOST_IP
+        - name: CONSUL_HTTP_ADDR
+          value: "http://{{ .Release.Name }}-consul-ui.{{ .Values.namespace }}.svc"
+        - name: CONSUL_HTTP_TOKEN
           valueFrom:
-            fieldRef:
-              fieldPath: status.hostIP
+            secretKeyRef:
+              name: consul-app-token
+              key: token
       ```
 
   info:
@@ -70,6 +103,12 @@ spec:
     valueFrom:
       serviceRef:
         name: {{ .Release.Name }}-consul-ui
+  - name: Consul ACL Bootstrap Token
+    type: Reference
+    valueFrom:
+      secretKeyRef:
+        key: token
+        name: {{ .Release.Name }}-consul-acl-token
   selector:
     matchLabels:
       app.kubernetes.io/name: "{{ .Release.Name }}"
@@ -86,7 +125,5 @@ spec:
     kind: ServiceAccount
   - group: policy/v1
     kind: PodDisruptionBudget
-  {{- if .Values.global.gossipEncryption.CreateSecretWithKey }}
   - group: v1
     kind: Secret
-  {{- end }}

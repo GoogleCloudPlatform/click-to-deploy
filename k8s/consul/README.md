@@ -177,6 +177,12 @@ If you want a gossip encryption key for Consul, create and configure it now:
 export CONSUL_GOSSIP_KEY=$(cat /dev/urandom | tr -dc 'a-zA-Z0-9' | fold -w 16 | head -n 1 | tr -d '\n' | base64)
 ```
 
+Generate a Consul ACL bootstrap token (UUID format):
+
+```shell
+export CONSUL_ACL_BOOTSTRAP_TOKEN=$(uuidgen | tr '[:upper:]' '[:lower:]')
+```
+
 The following inputs are all optional. They enable you to set resource limits and requests for your Consul client and server.
 
 ```shell
@@ -250,6 +256,7 @@ helm template "${APP_INSTANCE_NAME}" chart/consul \
   --set client.ServiceAccount=${CONSUL_CLIENT_SERVICE_ACCOUNT} \
   $( [[ -n "${SERVER_STORAGE}" ]] && echo "--set server.storage=${SERVER_STORAGE}" ) \
   --set global.gossipEncryption.CreateSecretWithKey=${CONSUL_GOSSIP_KEY:-null} \
+  --set global.acls.bootstrapToken=${CONSUL_ACL_BOOTSTRAP_TOKEN} \
   --set metrics.exporter.enabled=${METRICS_EXPORTER_ENABLED:-false} \
   $( [[ -n "${REPLICAS}" ]] && echo "--set server.replicas=${REPLICAS}" ) \
   $( [[ -n "${SERVER_RESOURCES_LIMITS_CPU}" ]] && echo "--set server.resources.limits.cpu=${SERVER_RESOURCES_LIMITS_CPU}" ) \
@@ -300,10 +307,33 @@ Now you can access the Consul tool. For example, to get Consul's version info:
 kubectl exec -it <pod name> --namespace "${NAMESPACE}" -- consul version
 ```
 
-### Access Consul client directly in cluster
+### Access Consul API in cluster
 
-By default, the Consul client runs on every Kubernetes node in a cluster. To access the Consul client port, you can
-connect directly to host IP:8500
+Consul ACLs are enabled with a default-deny policy, and Consul client agents bind only to
+loopback (`127.0.0.1`) without `hostPort` exposure. Note that the Consul DNS Service is not
+deployed when default-deny ACLs are enabled.
+
+Keep the bootstrap management token in `${APP_INSTANCE_NAME}-consul-acl-token` for cluster
+operators only (UI login, snapshots, and ACL administration). For application workloads,
+create a least-privilege ACL policy and token, store it in the application's own Secret, and
+connect through the namespaced ClusterIP Service (`${APP_INSTANCE_NAME}-consul-ui` on port 80,
+or `${APP_INSTANCE_NAME}-consul-server` on port 8500):
+
+```shell
+kubectl exec "${APP_INSTANCE_NAME}-consul-server-0" -c consul --namespace "${NAMESPACE}" -- \
+  consul acl policy create \
+    -name "app-kv" \
+    -rules 'key_prefix "app/" { policy = "write" }'
+
+APP_TOKEN=$(kubectl exec "${APP_INSTANCE_NAME}-consul-server-0" -c consul --namespace "${NAMESPACE}" -- \
+  consul acl token create \
+    -description "Scoped KV token for example app" \
+    -policy-name "app-kv" | awk '/^SecretID:/ {print $2}')
+
+kubectl create secret generic consul-app-token \
+  --namespace "${NAMESPACE}" \
+  --from-literal=token="${APP_TOKEN}"
+```
 
 Example of pod:
 ```yaml
@@ -316,18 +346,20 @@ spec:
     - name: consul-example
       image: alpine
       env:
-        - name: HOST_IP
+        - name: CONSUL_HTTP_ADDR
+          value: "http://consul-1-consul-ui.default.svc"
+        - name: CONSUL_HTTP_TOKEN
           valueFrom:
-            fieldRef:
-              fieldPath: status.hostIP
+            secretKeyRef:
+              name: consul-app-token
+              key: token
       command:
         - "/bin/sh"
         - "-ec"
         - |
-            export CONSUL_HTTP_ADDR="${HOST_IP}:8500"
-            echo ${CONSUL_HTTP_ADDR}
             apk add curl
-            curl -v ${CONSUL_HTTP_ADDR}
+            curl -sf -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" --request PUT --data "hello" "${CONSUL_HTTP_ADDR}/v1/kv/app/example"
+            curl -sf -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" "${CONSUL_HTTP_ADDR}/v1/kv/app/example?raw"
   restartPolicy: Never
 ```
 
@@ -335,9 +367,8 @@ spec:
 
 By default, the application does not have an external IP address. To create one, run the following command:
 
-> **WARNING:** This command exposes Consul externally, without any authentication
-> or encryption enabled. Using such a configuration in
-> production environments is not recommended.
+> **WARNING:** This command exposes Consul externally without TLS encryption enabled.
+> Using such a configuration in production environments is not recommended.
 
 ```shell
 kubectl patch svc "${APP_INSTANCE_NAME}-consul-ui" \
@@ -351,6 +382,14 @@ The Consul UI will be available at [http://localhost:8500/](http://localhost:850
 
 ```shell
 kubectl port-forward svc/${APP_INSTANCE_NAME}-consul-ui --namespace ${NAMESPACE} 8500:80
+```
+
+Retrieve the Consul ACL bootstrap management token (for operators only) to log in to the UI or administer the cluster:
+
+```shell
+export CONSUL_HTTP_TOKEN=$(kubectl get secret "${APP_INSTANCE_NAME}-consul-acl-token" \
+  --namespace "${NAMESPACE}" \
+  -o jsonpath='{.data.token}' | base64 --decode)
 ```
 
 
@@ -375,17 +414,20 @@ The following steps are based on the [Consul documentation](https://www.consul.i
 
 ## Backup Consul data to your local environment
 
-First, you need to enable local access to the Consul UI:
+First, retrieve the ACL bootstrap token and enable local access to the Consul UI:
 
 ```shell
 export APP_INSTANCE_NAME=consul-1
+export CONSUL_HTTP_TOKEN=$(kubectl get secret "${APP_INSTANCE_NAME}-consul-acl-token" \
+  --namespace "${NAMESPACE}" \
+  -o jsonpath='{.data.token}' | base64 --decode)
 kubectl port-forward svc/${APP_INSTANCE_NAME}-consul-ui --namespace ${NAMESPACE} 8500:80
 ```
 
 When port-forwarding is ready, you can run HTTP requests to the Consul API to create a snapshot:
 
 ```shell
-curl http://127.0.0.1:8500/v1/snapshot -o snapshot.tgz
+curl -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" http://127.0.0.1:8500/v1/snapshot -o snapshot.tgz
 ```
 
 ## Restore Consul data on a running cluster
@@ -394,10 +436,26 @@ Prepare port-forwarding similarly to how you prepared for the [backup step](#bac
 To push your snapshot to the Consul server, run the following command:
 
 ```shell
-curl --request PUT --data-binary @snapshot.tgz http://127.0.0.1:8500/v1/snapshot
+curl -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" --request PUT --data-binary @snapshot.tgz http://127.0.0.1:8500/v1/snapshot
 ```
 
+> **NOTE:** Consul snapshots include Raft ACL state. Because servers configure `acl.tokens.initial_management`
+> from the `${APP_INSTANCE_NAME}-consul-acl-token` Secret, Consul automatically re-initializes that bootstrap
+> management token right after a restore (for both pre-ACL snapshots and snapshots from another cluster), so
+> the Secret's token continues to work. However, restoring a snapshot from another ACL-enabled cluster replaces
+> all other ACL policies and tokens with those from the snapshot: consumer tokens created only on the target
+> cluster are overwritten, and tokens from the source cluster (including its old management token) become active
+> and should be audited or revoked (`consul acl token list` / `consul acl token delete`) if no longer needed.
+
 # Upgrading the app
+
+> **WARNING:** Upgrading from a pre-ACL release is a breaking change for existing consumers: Consul ACLs
+> (`default_policy: deny`) are enabled, client `hostPort` (`8500`/`8502`) exposure is removed, and the
+> `${APP_INSTANCE_NAME}-consul-dns` Service is removed. Workloads connecting to `hostIP:8500`, calling the API
+> without an ACL token, or querying Consul DNS will fail until updated. Before upgrading, [back up a snapshot](#backup-consul-data-to-your-local-environment);
+> once the ACL-enabled release is applied, provision least-privilege tokens for consumers, migrate workloads
+> to `${APP_INSTANCE_NAME}-consul-ui` (port 80) or `${APP_INSTANCE_NAME}-consul-server` (port 8500) using their
+> own Secret, and roll out the updated workloads.
 
 Before upgrading, we recommend that you [prepare a backup](#backup-consul-data-to-your-local-environment) of your
 Consul database.
