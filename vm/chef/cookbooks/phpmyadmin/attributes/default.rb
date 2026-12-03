@@ -13,5 +13,25 @@
 # limitations under the License.
 
 default['phpmyadmin']['packages'] = ['unzip']
-default['phpmyadmin']['version'] = '5.2.1'
-default['phpmyadmin']['sha256'] = '31c95fe5c00e0f899b5d31ac6fff506cf8061f2f746e9d7084c395f47451946e'
+default['phpmyadmin']['version'] = '5.2.3'
+default['phpmyadmin']['sha256'] = '2d2e13c735366d318425c78e4ee2cc8fc648d77faba3ddea2cd516e43885733f'
+default['phpmyadmin']['composer']['version'] = '2.11.3'
+default['phpmyadmin']['composer']['sha256'] = '04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec'
+# Exact versions pinned for targeted CVE remediation on top of the official
+# phpMyAdmin 5.2.3 lockfile so all other bundled runtime packages stay locked:
+# - twig/twig 3.31.1 (CVE-2026-46633, fixed >= 3.26.0)
+# - symfony/filesystem 5.4.56 (CVE-2026-135803, fixed >= 5.4.56)
+# - symfony/expression-language 5.4.57 (CVE-2026-109449, fixed >= 5.4.54)
+# - symfony/cache 5.4.57 (CVE-2026-45073, fixed >= 5.4.52)
+# - symfony/config 5.4.56 (CVE-2026-123824, fixed >= 5.4.56)
+# - symfony/process 5.4.54 (CVE-2026-24739 >= 5.4.51; CVE-2024-51736 >= 5.4.46)
+# - paragonie/sodium_compat 1.25.1 (CVE-2025-69277, fixed >= 1.24.0)
+default['phpmyadmin']['composer_pins'] = {
+  'twig/twig' => '3.31.1',
+  'symfony/cache' => '5.4.57',
+  'symfony/config' => '5.4.56',
+  'symfony/expression-language' => '5.4.57',
+  'symfony/filesystem' => '5.4.56',
+  'symfony/process' => '5.4.54',
+  'paragonie/sodium_compat' => '1.25.1'
+}

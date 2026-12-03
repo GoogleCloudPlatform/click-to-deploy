@@ -33,6 +33,7 @@ include_recipe 'moodle::ospo'
 
 remote_file '/tmp/moodle.tgz' do
   source "https://download.moodle.org/download.php/direct/stable#{node['moodle']['track']}/moodle-#{node['moodle']['version']}.tgz"
+  checksum node['moodle']['sha256']
   action :create
 end
 
@@ -40,8 +41,10 @@ bash 'configure moodle' do
   user 'root'
   cwd '/tmp'
   code <<-EOH
+    set -euo pipefail
     # Extract to /var/www/html and skip moodle directory
-    tar -xf moodle.tgz -C /var/www/html --strip-components 1
+    tar -xf /tmp/moodle.tgz -C /var/www/html --strip-components 1
+    rm -f /tmp/moodle.tgz
 
     chown -R $user:$user /var/www/html/
 

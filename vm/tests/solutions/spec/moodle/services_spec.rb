@@ -23,3 +23,16 @@ describe service('apache2'), :if => os[:family] == 'debian' do
   it { should be_enabled }
   it { should be_running }
 end
+
+describe 'Moodle Version and Composer Security' do
+  describe file('/var/www/html/version.php') do
+    its(:content) { should match /\$release\s*=\s*'4\.5\.16\b/ }
+  end
+
+  describe command(<<-'CMD') do
+    ver="$(php -r '$l = json_decode(file_get_contents("/var/www/html/composer.lock"), true, 512, JSON_THROW_ON_ERROR); foreach (array_merge($l["packages"] ?? [], $l["packages-dev"] ?? []) as $p) { if (($p["name"] ?? "") === "symfony/process") { echo ltrim($p["version"], "v"); exit(0); } } exit(1);')"
+    dpkg --compare-versions "$ver" ge 6.4.14
+  CMD
+    its(:exit_status) { should eq 0 }
+  end
+end
