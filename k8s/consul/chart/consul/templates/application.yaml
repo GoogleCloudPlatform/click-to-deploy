@@ -39,9 +39,10 @@ spec:
 
       Read more about authentication credentials [here](https://cloud.google.com/kubernetes-engine/docs/quickstart#get_authentication_credentials_for_the_cluster) for more information.
 
-      # Retrieve the Consul ACL bootstrap token
+      # Retrieve the Consul ACL bootstrap token (operators only)
 
-      ACLs are enabled with a default-deny policy. Retrieve the bootstrap management token:
+      ACLs are enabled with a default-deny policy. Keep the bootstrap management token
+      for cluster operators (UI login, backups, and managing ACL policies/tokens):
 
       ```shell
       export CONSUL_HTTP_TOKEN=$(kubectl get secret {{ .Release.Name }}-consul-acl-token \
@@ -61,10 +62,29 @@ spec:
 
       # Get access to the Consul API in cluster
 
-      Pods in the namespace can connect to the Consul HTTP API through the namespaced
+      Do not mount the bootstrap management token into application pods. Instead, create a
+      least-privilege ACL policy and token for each application and store it in the
+      application's own Kubernetes Secret:
+
+      ```shell
+      kubectl exec {{ .Release.Name }}-consul-server-0 -c consul --namespace {{ .Values.namespace }} -- \
+        consul acl policy create \
+          -name "app-kv" \
+          -rules 'key_prefix "app/" { policy = "write" }'
+
+      APP_TOKEN=$(kubectl exec {{ .Release.Name }}-consul-server-0 -c consul --namespace {{ .Values.namespace }} -- \
+        consul acl token create \
+          -description "Scoped KV token for application" \
+          -policy-name "app-kv" | awk '/^SecretID:/ {print $2}')
+
+      kubectl create secret generic consul-app-token \
+        --namespace {{ .Values.namespace }} \
+        --from-literal=token="${APP_TOKEN}"
+      ```
+
+      Pods in the namespace can then connect to the Consul HTTP API through the namespaced
       ClusterIP Service `{{ .Release.Name }}-consul-ui` (port 80) or headless service
-      `{{ .Release.Name }}-consul-server` (port 8500) using the ACL token from the
-      `{{ .Release.Name }}-consul-acl-token` Secret:
+      `{{ .Release.Name }}-consul-server` (port 8500) using the application's Secret:
 
       ```yaml
       env:
@@ -73,7 +93,7 @@ spec:
         - name: CONSUL_HTTP_TOKEN
           valueFrom:
             secretKeyRef:
-              name: {{ .Release.Name }}-consul-acl-token
+              name: consul-app-token
               key: token
       ```
 

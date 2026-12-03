@@ -30,8 +30,7 @@ data:
       "acl": {
         "enabled": true,
         "default_policy": "deny",
-        "down_policy": "extend-cache",
-        "enable_token_persistence": true
+        "down_policy": "extend-cache"
       }
     }
 ---
@@ -50,33 +49,9 @@ data:
       "acl": {
         "enabled": true,
         "default_policy": "deny",
-        "down_policy": "extend-cache",
-        "enable_token_persistence": true
+        "down_policy": "extend-cache"
       }
     }
----
-# Service for Consul DNS.
-apiVersion: v1
-kind: Service
-metadata:
-  name: {{ .Release.Name }}-consul-dns
-  labels: &ConsulDeploymentLabels
-    app.kubernetes.io/name: {{ .Release.Name }}
-    app.kubernetes.io/component: consul
-spec:
-  ports:
-    - name: dns-tcp
-      port: 53
-      protocol: "TCP"
-      targetPort: dns-tcp
-    - name: dns-udp
-      port: 53
-      protocol: "UDP"
-      targetPort: dns-udp
-  selector:
-    app.kubernetes.io/name: {{ .Release.Name }}
-    app.kubernetes.io/component: consul-client
-    hasDNS: "true"
 ---
 # Headless service for Consul server DNS entries and in-cluster server API
 # access. Clients in the namespace should communicate with Consul through this

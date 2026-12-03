@@ -47,7 +47,10 @@ actions:
 - name: Consul HTTP API is not exposed on node hostPort 8500
   bashTest:
     script: |-
-      ! curl -sf --connect-timeout 3 "http://${HOST_IP}:8500/v1/status/leader"
+      rc=0
+      curl -s -o /dev/null --connect-timeout 3 "http://${HOST_IP}:8500/v1/status/leader" || rc=$?
+      echo "curl exit code: ${rc}"
+      [ "$rc" -eq 7 ] || [ "$rc" -eq 28 ]
     expect:
       exitCode:
         equals: 0

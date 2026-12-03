@@ -310,10 +310,30 @@ kubectl exec -it <pod name> --namespace "${NAMESPACE}" -- consul version
 ### Access Consul API in cluster
 
 Consul ACLs are enabled with a default-deny policy, and Consul client agents bind only to
-loopback (`127.0.0.1`) without hostPort exposure. Pods in the namespace should access the
-Consul HTTP API through the namespaced ClusterIP Service (`${APP_INSTANCE_NAME}-consul-ui`
-on port 80, or `${APP_INSTANCE_NAME}-consul-server` on port 8500) using the ACL token
-stored in the `${APP_INSTANCE_NAME}-consul-acl-token` Secret.
+loopback (`127.0.0.1`) without `hostPort` exposure. Note that the Consul DNS Service is not
+deployed when default-deny ACLs are enabled.
+
+Keep the bootstrap management token in `${APP_INSTANCE_NAME}-consul-acl-token` for cluster
+operators only (UI login, snapshots, and ACL administration). For application workloads,
+create a least-privilege ACL policy and token, store it in the application's own Secret, and
+connect through the namespaced ClusterIP Service (`${APP_INSTANCE_NAME}-consul-ui` on port 80,
+or `${APP_INSTANCE_NAME}-consul-server` on port 8500):
+
+```shell
+kubectl exec "${APP_INSTANCE_NAME}-consul-server-0" -c consul --namespace "${NAMESPACE}" -- \
+  consul acl policy create \
+    -name "app-kv" \
+    -rules 'key_prefix "app/" { policy = "write" }'
+
+APP_TOKEN=$(kubectl exec "${APP_INSTANCE_NAME}-consul-server-0" -c consul --namespace "${NAMESPACE}" -- \
+  consul acl token create \
+    -description "Scoped KV token for example app" \
+    -policy-name "app-kv" | awk '/^SecretID:/ {print $2}')
+
+kubectl create secret generic consul-app-token \
+  --namespace "${NAMESPACE}" \
+  --from-literal=token="${APP_TOKEN}"
+```
 
 Example of pod:
 ```yaml
@@ -331,14 +351,15 @@ spec:
         - name: CONSUL_HTTP_TOKEN
           valueFrom:
             secretKeyRef:
-              name: consul-1-consul-acl-token
+              name: consul-app-token
               key: token
       command:
         - "/bin/sh"
         - "-ec"
         - |
             apk add curl
-            curl -sf -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" "${CONSUL_HTTP_ADDR}/v1/status/leader"
+            curl -sf -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" --request PUT --data "hello" "${CONSUL_HTTP_ADDR}/v1/kv/app/example"
+            curl -sf -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" "${CONSUL_HTTP_ADDR}/v1/kv/app/example?raw"
   restartPolicy: Never
 ```
 
@@ -363,7 +384,7 @@ The Consul UI will be available at [http://localhost:8500/](http://localhost:850
 kubectl port-forward svc/${APP_INSTANCE_NAME}-consul-ui --namespace ${NAMESPACE} 8500:80
 ```
 
-Retrieve the Consul ACL bootstrap token to log in to the UI or call the HTTP API:
+Retrieve the Consul ACL bootstrap management token (for operators only) to log in to the UI or administer the cluster:
 
 ```shell
 export CONSUL_HTTP_TOKEN=$(kubectl get secret "${APP_INSTANCE_NAME}-consul-acl-token" \
@@ -418,7 +439,23 @@ To push your snapshot to the Consul server, run the following command:
 curl -H "X-Consul-Token: ${CONSUL_HTTP_TOKEN}" --request PUT --data-binary @snapshot.tgz http://127.0.0.1:8500/v1/snapshot
 ```
 
+> **NOTE:** Consul snapshots include Raft ACL state. Because servers configure `acl.tokens.initial_management`
+> from the `${APP_INSTANCE_NAME}-consul-acl-token` Secret, Consul automatically re-initializes that bootstrap
+> management token right after a restore (for both pre-ACL snapshots and snapshots from another cluster), so
+> the Secret's token continues to work. However, restoring a snapshot from another ACL-enabled cluster replaces
+> all other ACL policies and tokens with those from the snapshot: consumer tokens created only on the target
+> cluster are overwritten, and tokens from the source cluster (including its old management token) become active
+> and should be audited or revoked (`consul acl token list` / `consul acl token delete`) if no longer needed.
+
 # Upgrading the app
+
+> **WARNING:** Upgrading from a pre-ACL release is a breaking change for existing consumers: Consul ACLs
+> (`default_policy: deny`) are enabled, client `hostPort` (`8500`/`8502`) exposure is removed, and the
+> `${APP_INSTANCE_NAME}-consul-dns` Service is removed. Workloads connecting to `hostIP:8500`, calling the API
+> without an ACL token, or querying Consul DNS will fail until updated. Before upgrading, [back up a snapshot](#backup-consul-data-to-your-local-environment);
+> once the ACL-enabled release is applied, provision least-privilege tokens for consumers, migrate workloads
+> to `${APP_INSTANCE_NAME}-consul-ui` (port 80) or `${APP_INSTANCE_NAME}-consul-server` (port 8500) using their
+> own Secret, and roll out the updated workloads.
 
 Before upgrading, we recommend that you [prepare a backup](#backup-consul-data-to-your-local-environment) of your
 Consul database.
