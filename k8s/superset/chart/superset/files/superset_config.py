@@ -9,7 +9,7 @@ SUPERSET_WEBSERVER_PORT = 8088
 # Make sure you are changing this key for your deployment with a strong key.
 # You can generate a strong key using `openssl rand -base64 42`
 
-SECRET_KEY = '{{ required "superset.secretKey must be set" .Values.superset.secretKey }}'
+SECRET_KEY = {{ required "superset.secretKey must be set" .Values.superset.secretKey | toJson }}
 
 # The SQLAlchemy connection string to your database backend
 # This connection defines the path to the database that stores your

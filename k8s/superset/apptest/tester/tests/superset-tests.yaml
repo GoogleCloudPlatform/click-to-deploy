@@ -52,13 +52,13 @@ actions:
         exit 1
       fi
       cm_json="$(kubectl get configmaps -n "${NAMESPACE}" -l "app.kubernetes.io/name=${APP_INSTANCE_NAME}" -o json)"
-      if printf '%s' "${cm_json}" | grep -qE 'superset_config\.py|SECRET_KEY|SQLALCHEMY_DATABASE_URI|CACHE_REDIS_URL'; then
+      if grep -qE 'superset_config\.py|SECRET_KEY|SQLALCHEMY_DATABASE_URI|CACHE_REDIS_URL' <<<"${cm_json}"; then
         echo "ERROR: Found sensitive Superset config in a ConfigMap" >&2
         exit 1
       fi
       cfg="$(kubectl get secret "${APP_INSTANCE_NAME}-superset-config" -n "${NAMESPACE}" -o jsonpath='{.data.superset_config\.py}' | base64 -d)"
       pg_pw="$(kubectl get secret "${APP_INSTANCE_NAME}-postgresql-secret" -n "${NAMESPACE}" -o jsonpath='{.data.password}' | base64 -d)"
-      secret_key="$(printf '%s\n' "${cfg}" | sed -n "s/^SECRET_KEY = '\(.*\)'$/\1/p")"
+      secret_key="$(sed -n 's/^SECRET_KEY = "\(.*\)"$/\1/p' <<<"${cfg}")"
       test -n "${secret_key}"
       test "${#secret_key}" -ge 32
       test "${secret_key}" != "${pg_pw}"
