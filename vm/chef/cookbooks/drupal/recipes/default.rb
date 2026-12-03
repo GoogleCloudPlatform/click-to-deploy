@@ -32,13 +32,22 @@ include_recipe 'php83::module_xml'
 include_recipe 'php83::module_zip'
 
 remote_file '/tmp/drupal.tar.gz' do
-  source 'https://www.drupal.org/download-latest/tar.gz'
+  source "https://ftp.drupal.org/files/projects/drupal-#{node['drupal']['version']}.tar.gz"
+  checksum node['drupal']['sha256']
   action :create
 end
 
-execute 'extract drupal' do
+bash 'extract drupal' do
+  user 'root'
   cwd '/tmp'
-  command 'tar -xf drupal.tar.gz -C /var/www/html --strip-components 1'
+  code <<-EOH
+    set -euo pipefail
+    tar -xf /tmp/drupal.tar.gz -C /var/www/html --strip-components 1
+    rm -f /tmp/drupal.tar.gz
+    # Remove synthetic Composer test fixtures (which declare fake drupal/core 9.8.0
+    # and trigger false-positive CVE-2024-55637/CVE-2024-55638 scanner findings).
+    rm -rf /var/www/html/core/modules/package_manager/tests/fixtures
+EOH
 end
 
 bash 'configuration' do
@@ -73,10 +82,6 @@ end
 
 execute 'enable apache modules' do
   command 'a2enmod rewrite'
-end
-
-file '/var/www/html/web.config.txt' do
-  action :delete
 end
 
 execute 'move .gitignore ' do

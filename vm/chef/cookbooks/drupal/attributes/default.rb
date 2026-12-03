@@ -17,6 +17,8 @@
 
 default['drupal']['user'] = 'www-data'
 default['drupal']['db']['name'] = 'drupal'
+default['drupal']['version'] = '11.4.14'
+default['drupal']['sha256'] = '2cd724ca1e93acf05993398533ecd274f0b6b167824638874f3dc1c12732c773'
 
 default['php83']['distribution'] = 'bookworm'
 default['mysql']['apt']['file'] = 'mysql-apt-config_0.8.36-1_all.deb'

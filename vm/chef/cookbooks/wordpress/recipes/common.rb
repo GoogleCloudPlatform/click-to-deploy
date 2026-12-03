@@ -27,23 +27,18 @@ include_recipe 'php83::module_libapache2'
 include_recipe 'php83::module_mbstring'
 include_recipe 'php83::module_mysql'
 include_recipe 'php83::module_xml'
+include_recipe 'php83::module_zip'
 include_recipe 'c2d-config::create-self-signed-certificate'
 
-remote_file '/tmp/wp-cli.phar' do
-  source node['wordpress']['cli']['url']
-  action :create
-end
-
 # Reference: http://wp-cli.org/#installing
-bash 'configure wp cli' do
-  cwd '/tmp'
-  code <<-EOH
-    # Change permissions on the wp-cli.phar file for manipulation
-    chmod +x wp-cli.phar
-
-    # Move wp-cli.phar to complete installation
-    mv wp-cli.phar /usr/local/bin/wp
-EOH
+remote_file '/usr/local/bin/wp' do
+  cli_version = node['wordpress']['cli']['version']
+  source "https://github.com/wp-cli/wp-cli/releases/download/v#{cli_version}/wp-cli-#{cli_version}.phar"
+  checksum node['wordpress']['cli']['sha256']
+  owner 'root'
+  group 'root'
+  mode '0755'
+  action :create
 end
 
 execute 'download wordpress' do
