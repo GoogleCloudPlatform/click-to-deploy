@@ -13,6 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+require 'json'
+
 include_recipe 'php83'
 include_recipe 'php83::module_libapache2'
 include_recipe 'php83::module_simplexml'
@@ -66,16 +68,56 @@ remote_file '/tmp/mautic.zip' do
   action :create
 end
 
+remote_file '/tmp/composer.phar' do
+  source "https://getcomposer.org/download/#{node['mautic']['composer']['version']}/composer.phar"
+  checksum node['mautic']['composer']['sha256']
+  owner 'root'
+  group 'root'
+  mode '0755'
+  action :create
+end
+
 bash 'install mautic' do
+  pins = node['mautic']['composer_pins']
+  pinned_packages = pins.keys.join(' ')
   user 'root'
   code <<-EOH
+set -euo pipefail
 mkdir -p /var/www/html/mautic
 unzip -qo /tmp/mautic.zip -d /var/www/html/mautic
-chown -R ${user}:${user} /var/www/html/mautic
 rm -f /tmp/mautic.zip
+
+# Run a targeted Composer update for only the pinned CVE-affected packages so
+# the remaining upstream-locked production packages stay reproducible across
+# builds. Keep Composer plugins enabled (composer/installers maps
+# mautic/core-lib to app/), skip scripts, drop dev-only packages-dev metadata,
+# and remove orphaned vendored composer.lock files (e.g.,
+# vendor/composer/package-versions-deprecated/composer.lock whose uninstalled
+# packages-dev references symfony/process 5.0.7 / CVE-2024-51736).
+cd /var/www/html/mautic
+php -r '
+  $c = json_decode(file_get_contents("composer.json"), true, 512, JSON_THROW_ON_ERROR);
+  unset($c["require-dev"]);
+  $c["repositories"] = array_values(array_filter(
+    $c["repositories"] ?? [],
+    static fn($r) => ($r["type"] ?? "") !== "git"
+  ));
+  foreach (json_decode(getenv("COMPOSER_PINS"), true, 512, JSON_THROW_ON_ERROR) as $pkg => $ver) {
+    $c["require"][$pkg] = $ver;
+  }
+  file_put_contents("composer.json", json_encode($c, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);
+'
+COMPOSER_ALLOW_SUPERUSER=1 COMPOSER_MEMORY_LIMIT=-1 \
+  php /tmp/composer.phar update #{pinned_packages} \
+    --no-interaction --no-dev --no-scripts --optimize-autoloader
+find /var/www/html/mautic/vendor -name composer.lock -delete
+rm -rf /tmp/composer.phar /root/.cache/composer
+
+chown -R ${user}:${user} /var/www/html/mautic
 EOH
   environment({
     'user' => node['mautic']['user'],
+    'COMPOSER_PINS' => JSON.generate(pins),
   })
 end
 

@@ -25,6 +25,14 @@ default['mautic']['packages'] = [
 
 default['mautic']['version'] = '6.0.10'
 default['mautic']['sha256'] = '40dc77dc2a7daca2e320f9b27533037e664ffcb19ad9583005f2e13438719a80'
+default['mautic']['composer']['version'] = '2.11.3'
+default['mautic']['composer']['sha256'] = '04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec'
+# Exact versions pinned for targeted CVE remediation on top of the official
+# Mautic 6.0.10 lockfile so all other bundled runtime packages stay locked:
+# - mtdowling/jmespath.php 2.11.0 (CVE-2026-54133, fixed >= 2.9.1)
+default['mautic']['composer_pins'] = {
+  'mtdowling/jmespath.php' => '2.11.0'
+}
 default['mautic']['user'] = 'www-data'
 default['mautic']['db']['name'] = 'mautic'
 

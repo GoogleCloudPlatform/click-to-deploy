@@ -62,6 +62,12 @@ bash 'extract prestashop' do
       exit 1
     fi
     unzip -o -q /tmp/data-ps/prestashop.zip -d /var/www/html
+    # Remove orphaned module/vendor composer.lock files whose uninstalled
+    # packages-dev entries reference vulnerable symfony/process 3.4.x-5.4.24
+    # (CVE-2024-51736). Keep root /var/www/html/composer.lock (read by
+    # ModuleRepository::getNativeModules and SymfonyRequirements) and all
+    # vendor/composer/installed.json files for installed packages.
+    find /var/www/html/modules /var/www/html/vendor -name composer.lock -delete
     chown -R www-data:www-data /var/www/html
     rm -rf /tmp/data-ps /tmp/prestashop-release.zip
 EOH
