@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-include_recipe 'python'
+include_recipe 'nginx::embedded'
 include_recipe 'redis::standalone'
 include_recipe 'erpnext::ospo'
 
@@ -106,7 +106,7 @@ end
 
 bash 'Install bench' do
   code <<-EOH
-    pip3 install frappe-bench
+    pip3 install --break-system-packages frappe-bench
   EOH
 end
 
@@ -115,7 +115,7 @@ bash 'Init bench' do
     su - #{node['erpnext']['frappe']['user']} -c \
       "bench init \
         --frappe-branch version-#{node['erpnext']['version']} \
-        --python /usr/local/bin/python3.10 \
+        --python /usr/bin/python3 \
         #{node['erpnext']['frappe']['bench']}"
   EOH
 end
@@ -123,6 +123,10 @@ end
 bash 'Create bench site' do
   user node['erpnext']['frappe']['user']
   cwd "/home/#{node['erpnext']['frappe']['user']}/#{node['erpnext']['frappe']['bench']}"
+  environment(
+    'HOME' => "/home/#{node['erpnext']['frappe']['user']}",
+    'USER' => node['erpnext']['frappe']['user']
+  )
   code <<-EOH
     bench new-site \
       --mariadb-root-password="#{node['erpnext']['mysql-root-password']}" \
@@ -131,19 +135,23 @@ bash 'Create bench site' do
   EOH
 end
 
-bash 'Install erpnext app' do
-  user node['erpnext']['frappe']['user']
-  cwd "/home/#{node['erpnext']['frappe']['user']}/#{node['erpnext']['frappe']['bench']}"
-  code <<-EOH
-    bench get-app --branch version-#{node['erpnext']['version']} erpnext
-    bench --site #{node['erpnext']['site']} install-app erpnext
-    bench --site #{node['erpnext']['site']} enable-scheduler
-  EOH
+service 'nginx' do
+  action [:enable, :start]
 end
 
+service 'supervisor' do
+  action [:enable, :start]
+end
+
+# Configure and start supervisor before installing ERPNext so Frappe's
+# redis-queue (:11000) and redis-cache (:13000) are running during install-app.
 bash 'Setup production' do
   user node['erpnext']['frappe']['user']
   cwd "/home/#{node['erpnext']['frappe']['user']}/#{node['erpnext']['frappe']['bench']}"
+  environment(
+    'HOME' => "/home/#{node['erpnext']['frappe']['user']}",
+    'USER' => node['erpnext']['frappe']['user']
+  )
   code <<-EOH
     sudo bench setup production #{node['erpnext']['frappe']['user']} --yes
   EOH
@@ -153,6 +161,29 @@ link '/etc/supervisor/conf.d/frappe-bench.conf' do
   to "/home/#{node['erpnext']['frappe']['user']}/#{node['erpnext']['frappe']['bench']}/config/supervisor.conf"
 end
 
+bash 'Start supervisor services' do
+  user node['erpnext']['frappe']['user']
+  cwd "/home/#{node['erpnext']['frappe']['user']}/#{node['erpnext']['frappe']['bench']}"
+  code <<-EOH
+    sudo supervisorctl reread
+    sudo supervisorctl update
+  EOH
+end
+
+bash 'Install erpnext app' do
+  user node['erpnext']['frappe']['user']
+  cwd "/home/#{node['erpnext']['frappe']['user']}/#{node['erpnext']['frappe']['bench']}"
+  environment(
+    'HOME' => "/home/#{node['erpnext']['frappe']['user']}",
+    'USER' => node['erpnext']['frappe']['user']
+  )
+  code <<-EOH
+    bench get-app --branch version-#{node['erpnext']['version']} erpnext
+    bench --site #{node['erpnext']['site']} install-app erpnext
+    bench --site #{node['erpnext']['site']} enable-scheduler
+  EOH
+end
+
 bash 'Setup supervisor' do
   user node['erpnext']['frappe']['user']
   cwd "/home/#{node['erpnext']['frappe']['user']}/#{node['erpnext']['frappe']['bench']}"
@@ -160,6 +191,10 @@ bash 'Setup supervisor' do
     sudo supervisorctl update
     sudo supervisorctl restart all
   EOH
+end
+
+service 'nginx' do
+  action :restart
 end
 
 # Save initial root password. Will be changed during startup.

@@ -15,6 +15,6 @@
 name 'erpnext'
 depends 'c2d-config'
 depends 'c2d-shared'
-depends 'python'
+depends 'nginx'
 depends 'redis'
 supports 'debian'

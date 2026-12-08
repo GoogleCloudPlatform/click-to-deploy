@@ -13,9 +13,16 @@
 # limitations under the License.
 
 default['erpnext']['packages'] = [
+    'ansible',
     'build-essential',
+    'fail2ban',
     'git',
-    'nginx',
+    'libcairo2',
+    'libffi-dev',
+    'libpango-1.0-0',
+    'libssl-dev',
+    'pkg-config',
+    'python3-dev',
     'python3-pip',
     'python3-setuptools',
     'python3-venv',
@@ -27,10 +34,10 @@ default['erpnext']['packages'] = [
 default['erpnext']['version'] = '15'
 default['erpnext']['site'] = 'site1.local'
 
-default['erpnext']['nodejs']['version'] = '19'
+default['erpnext']['nodejs']['version'] = '22'
 
-default['erpnext']['mariadb']['version'] = '10.6'
-default['erpnext']['mariadb']['apt_version'] = "1:#{default['mariadb']['version']}.*"
+default['erpnext']['mariadb']['version'] = '10.11'
+default['erpnext']['mariadb']['apt_version'] = "1:#{default['erpnext']['mariadb']['version']}.*"
 default['erpnext']['mariadb']['packages'] = [ 'mariadb-server', 'libmariadb-dev' ]
 
 default['erpnext']['frappe']['bench'] = 'frappe-bench'
