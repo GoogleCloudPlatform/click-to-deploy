@@ -92,7 +92,7 @@ function generate_certificate() {
 function setup_nginx() {
   export DOMAIN_NAME="$1"
   local email="${2:-""}"
-  local -r nginx_config="/etc/nginx/sites-available/mattermost"
+  local -r nginx_config="/etc/nginx/sites-available/mattermost.conf"
 
   # If a domain name is provided, generate certificate and configure
   # HTTPS for nginx. Otherwise, applies all hosts with HTTP configuration.
@@ -114,7 +114,7 @@ function setup_nginx() {
 
   # Applies mattermost nginx config
   rm -f /etc/nginx/sites-enabled/default
-  ln -sf "${nginx_config}" /etc/nginx/sites-enabled/mattermost
+  ln -sf "${nginx_config}" /etc/nginx/sites-enabled/mattermost.conf
 
   echo >&2 "Restarting nginx..."
   # Restart nginx configuration

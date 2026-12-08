@@ -14,6 +14,7 @@
 
 include_recipe 'mysql::version-8.0-embedded'
 include_recipe 'git'
+include_recipe 'nginx::embedded'
 include_recipe 'mattermost::ospo'
 
 # https://docs.mattermost.com/install/software-hardware-requirements.html#database-software
