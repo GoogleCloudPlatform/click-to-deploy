@@ -1,20 +1,32 @@
-FROM marketplace.gcr.io/google/debian12@sha256:f13f9826c524466f844e74534b8add32f51acd2be428b5dee782fe9086e59861
-ENV PUSHGATEWAY_VERSION 1.11.1
+FROM docker.io/library/golang:1.27-bookworm AS builder
+
+ENV PUSHGATEWAY_VERSION 1.11.4
+
+RUN set -x && \
+    mkdir -p /out && \
+    git clone --depth 1 --branch "v${PUSHGATEWAY_VERSION}" https://github.com/prometheus/pushgateway.git /src/pushgateway && \
+    cd /src/pushgateway && \
+    go get golang.org/x/crypto@v0.60.0 golang.org/x/net@v0.63.0 && \
+    go mod tidy && \
+    CGO_ENABLED=0 go build -buildvcs=false -tags netgo \
+      -ldflags="-s -w -X github.com/prometheus/common/version.Version=${PUSHGATEWAY_VERSION}" \
+      -o /out/pushgateway .
+
+FROM marketplace.gcr.io/google/debian12@sha256:5bf5e3d1f13582b7ccc08efdbb6b26ba15f308945bd7ba1c8f5de34bce96a199
+
+ENV PUSHGATEWAY_VERSION 1.11.4
 
 ENV C2D_RELEASE=${PUSHGATEWAY_VERSION}
 
-ENV PUSHGATEWAY_URL="https://github.com/prometheus/pushgateway/releases/download/v$PUSHGATEWAY_VERSION/pushgateway-$PUSHGATEWAY_VERSION.linux-amd64.tar.gz"
-
 RUN set -x && \
-    apt-get update && apt-get install -qq -y wget && \
-    mkdir pushgateway-files && cd pushgateway-files && \
-    wget -O pushgateway.tar.gz "$PUSHGATEWAY_URL" && \
-    tar xfvz pushgateway.tar.gz --strip-components=1 && \
-    mv pushgateway /bin/ && \
-    mkdir -p /usr/share/doc/pushgateway && \
-    mv LICENSE /usr/share/doc/pushgateway && \
-    cd - && rm -r pushgateway-files && \
-    mkdir -p /pushgateway
+    apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && \
+    apt-get install -y --only-upgrade libgnutls30 libpcre2-8-0 perl perl-base zlib1g && \
+    mkdir -p /usr/share/doc/pushgateway /pushgateway && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /out/pushgateway /bin/pushgateway
+COPY --from=builder /src/pushgateway/LICENSE /usr/share/doc/pushgateway/LICENSE
 
 EXPOSE     9091
 WORKDIR    /prometheus
