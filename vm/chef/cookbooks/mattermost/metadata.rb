@@ -15,6 +15,7 @@
 name 'mattermost'
 depends 'mysql'
 depends 'git'
+depends 'nginx'
 depends 'c2d-config'
 depends 'c2d-shared'
 supports 'debian'

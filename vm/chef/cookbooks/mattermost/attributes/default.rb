@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-default['mattermost']['packages'] = ['jq', 'nginx', 'gettext-base']
+default['mattermost']['packages'] = ['jq', 'gettext-base']
 default['mattermost']['version'] = '10.2.0'
 default['mattermost']['sha256'] = '06b3576df15422aa6faa4bdbfa3f01c3dbe1bc5363aa2d275c2be4fcd196aa67'
 
@@ -24,3 +24,8 @@ default['mattermost']['password'] = `openssl rand -base64 12 | fold -w 12 | head
 default['mattermost']['db']['name'] = 'mattermost'
 
 default['mattermost']['certbot']['version'] = '2.3.0'
+
+default['nginx']['repo']['distribution'] = 'bookworm'
+default['mysql']['apt']['file'] = 'mysql-apt-config_0.8.36-1_all.deb'
+default['mysql']['apt']['md5'] = '9698a5d5980c16b79673318330607993'
+default['mysql']['apt']['url'] = 'https://repo.mysql.com/mysql-apt-config_0.8.36-1_all.deb'
