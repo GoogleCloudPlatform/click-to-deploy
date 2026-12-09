@@ -28,27 +28,24 @@ package 'Install packages' do
   action :install
 end
 
-# Download WKHTMLtoPDF from the official server
-remote_file '/tmp/wkhtmltopdf.deb' do
-  source "https://github.com/wkhtmltopdf/packaging/releases/download/#{node['odoo']['wkhtmltopdf']['release']}/wkhtmltox_#{node['odoo']['wkhtmltopdf']['release']}.buster_amd64.deb"
-  checksum node['odoo']['wkhtmltopdf']['sha256']
+# Download PDFKiln, which provides wkhtmltopdf for Odoo's PDF reports
+remote_file '/tmp/pdfkiln.deb' do
+  source "https://github.com/pdfkiln/pdfkiln/releases/download/#{node['odoo']['pdfkiln']['version']}/pdfkiln_#{node['odoo']['pdfkiln']['version']}-1_amd64.deb"
+  checksum node['odoo']['pdfkiln']['sha256']
   action :create
 end
 
-bash 'Install wkhtmltox' do
+bash 'Install PDFKiln' do
   cwd '/tmp'
   user 'root'
-  code <<-EOH
-    dpkg --force-depends -i /tmp/wkhtmltopdf.deb\
-    && apt-get -y install -f --no-install-recommends
-EOH
+  code 'apt-get -y install --no-install-recommends /tmp/pdfkiln.deb'
 end
 
-# Download WKHTMLtoPDF source code
+# Download PDFKiln source code
 # It is downloaded per license requirements.
-git '/usr/src/wkhtmltopdf' do
-  repository 'https://github.com/wkhtmltopdf/wkhtmltopdf.git'
-  revision node['odoo']['wkhtmltopdf']['version']
+git '/usr/src/pdfkiln' do
+  repository 'https://github.com/pdfkiln/pdfkiln.git'
+  revision node['odoo']['pdfkiln']['version']
   action :checkout
 end
 
