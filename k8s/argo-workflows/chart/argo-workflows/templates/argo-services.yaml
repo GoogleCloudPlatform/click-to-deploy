@@ -5,7 +5,7 @@ metadata:
   name: argo-server
   namespace: "{{ .Release.Namespace }}"
 spec:
-  type: NodePort
+  type: ClusterIP
   ports:
   - name: web
     port: 2746

@@ -166,14 +166,15 @@ rules:
   - ""
   resources:
   - secrets
+  # Only the workflow archive database credentials (see argo-configmap.yaml).
+  resourceNames:
+  - argo-pg-secret
   verbs:
   - get
-  - create
 - apiGroups:
   - ""
   resources:
   - pods
-  - pods/exec
   - pods/log
   verbs:
   - get
