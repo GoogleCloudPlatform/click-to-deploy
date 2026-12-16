@@ -16,3 +16,12 @@ actions:
         contains: '<title>Argo</title>'
       exitCode:
         equals: 0
+
+- name: Check Argo API rejects unauthenticated requests
+  bashTest:
+    script: curl -k -s -o /dev/null -w '%{http_code}' https://argo-server:2746/api/v1/userinfo
+    expect:
+      stdout:
+        contains: '401'
+      exitCode:
+        equals: 0

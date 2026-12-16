@@ -264,6 +264,17 @@ kubectl port-forward \
 
 Now you can access the Argo Workflows Server UI [https://localhost:2746](https://localhost:2746)
 
+The Argo Workflows Server runs in `client` authentication mode: the UI and
+API only accept requests that carry a Kubernetes bearer token, and each
+request runs with that token's permissions. To log in, paste `Bearer <TOKEN>`
+into the UI, where `<TOKEN>` belongs to an identity that has access to Argo
+Workflows resources in `${NAMESPACE}`. For example, on GKE you can use your own
+Google Cloud credentials:
+
+```shell
+echo "Bearer $(gcloud auth print-access-token)"
+```
+
 
 # App metrics
 
