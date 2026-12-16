@@ -24,8 +24,6 @@ spec:
         - server
         - --namespaced
         - --auth-mode
-        - server
-        - --auth-mode
         - client
         env:
         - name: MODE
