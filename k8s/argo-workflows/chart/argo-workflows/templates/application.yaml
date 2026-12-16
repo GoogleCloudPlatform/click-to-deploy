@@ -36,10 +36,10 @@ spec:
       ```
       kubectl port-forward \
         --namespace "${NAMESPACE}" \
-        "${APP_INSTANCE_NAME}-server" 2746
+        svc/argo-server 2746:2746
       ```
 
-      Access the UI at https://localhost:2746/
+      Access the UI at https://localhost:2746/ and log in with a Kubernetes bearer token (for example, `echo "Bearer $(gcloud auth print-access-token)"` on GKE).
   info:
   - name: Application Namespace
     value: "{{ .Release.Namespace }}"
