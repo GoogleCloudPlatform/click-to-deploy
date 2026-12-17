@@ -50,7 +50,10 @@ RUN echo "Prepare requirements..." \
     && sed -i 's/^-r.*//g' base.txt \
     && sed -i 's/^-e.*//g' development.txt \
     && sed -i 's/^-r.*//g' development.txt \
-    && sed -i 's/^pyjwt==.*/pyjwt>=2.14.0/gI' base.txt
+    && sed -i 's/^pyjwt==.*/pyjwt>=2.14.0/gI' base.txt \
+    && sed -i 's/^brotli==.*/brotli>=1.2.1/gI' base.txt \
+    && sed -i 's/^certifi==.*/certifi>=2026.10.18/gI' base.txt \
+    && sed -i 's/^pillow==.*/pillow>=13.0.0/gI' development.txt
 
 # Setup statistics metrics, upgrade base layers, and compile Superset packages
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -64,7 +67,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && pip install -r base.txt --break-system-packages \
     && pip install -r development.txt --break-system-packages \
     && pip install apache-superset==$SUPERSET_VERSION --break-system-packages \
-    && pip install --upgrade "PyJWT>=2.14.0" --break-system-packages \
+    && pip install --upgrade "PyJWT>=2.14.0" "Brotli>=1.2.1" "certifi>=2026.10.18" "pillow>=13.0.0" --break-system-packages \
     && rm -rf /var/lib/apt/lists/*
 
 # Configure Filesystem
