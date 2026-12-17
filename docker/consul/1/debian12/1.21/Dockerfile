@@ -33,7 +33,7 @@ RUN set -ex; \
     ; \
     \
     # Install a secure Go version
-    wget -qO- https://go.dev/dl/go1.26.10.linux-amd64.tar.gz | tar -C /usr/local -xzf -; \
+    wget -qO- https://go.dev/dl/go1.26.12.linux-amd64.tar.gz | tar -C /usr/local -xzf -; \
     export PATH=$PATH:/usr/local/go/bin; \
     \
     # Compile gosu

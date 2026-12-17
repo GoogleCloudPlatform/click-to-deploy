@@ -43,8 +43,8 @@ RUN set -eux \
     # Verifies checksum. Changing the checksum means changing the licenses.
     && echo "${NOTICES_SHA256} /NOTICES" | sha256sum -c \
     && cp -R "${GOPATH}/src/github.com/prometheus/consul_exporter" /tmp/ \
-    # Rebuild consul_exporter with Go 1.26.10 and patched golang.org/x/crypto
-    && curl -sL https://go.dev/dl/go1.26.10.linux-amd64.tar.gz | tar -C /opt -xzf - \
+    # Rebuild consul_exporter with Go 1.26.12 and patched golang.org/x/crypto
+    && curl -sL https://go.dev/dl/go1.26.12.linux-amd64.tar.gz | tar -C /opt -xzf - \
     && export GOROOT=/opt/go PATH="/opt/go/bin:${PATH}" \
     && go get golang.org/x/crypto@v0.52.0 \
     && go mod tidy \
