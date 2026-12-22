@@ -42,6 +42,7 @@ versions:
   templateSubDir: kafka
   allowlist:
   - marketplace.gcr.io
+  - docker.io
   - raw.githubusercontent.com
   - deb.debian.org
   - archive.apache.org
@@ -67,6 +68,7 @@ versions:
   templateSubDir: kafka
   allowlist:
   - marketplace.gcr.io
+  - docker.io
   - raw.githubusercontent.com
   - deb.debian.org
   - archive.apache.org
