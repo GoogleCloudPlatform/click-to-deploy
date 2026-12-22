@@ -20,8 +20,8 @@
       https://github.com/cert-manager/cert-manager.git /src/cert-manager/
   
   # build binaries using cert-manager's native toolchain
-  RUN sed -i 's/^VENDORED_GO_VERSION := .*/VENDORED_GO_VERSION := 1.26.10/' make/_shared/tools/00_mod.mk \
-   && sed -i 's/^go_linux_amd64_SHA256SUM=.*/go_linux_amd64_SHA256SUM=ccfe7ae822d2c2f41f4fe7c956199967a4dac22d0ee0d2b2bfdb440aab3b20c5/' make/_shared/tools/00_mod.mk \
+  RUN sed -i 's/^VENDORED_GO_VERSION := .*/VENDORED_GO_VERSION := 1.26.12/' make/_shared/tools/00_mod.mk \
+   && sed -i 's/^go_linux_amd64_SHA256SUM=.*/go_linux_amd64_SHA256SUM=625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f/' make/_shared/tools/00_mod.mk \
    && make vendor-go \
    && export GOROOT=/src/cert-manager/_bin/tools/goroot \
    && export PATH="/src/cert-manager/_bin/tools/goroot/bin:${PATH}" \
@@ -31,7 +31,7 @@
    && make server-binaries
   
   RUN GOROOT=/src/cert-manager/_bin/tools/goroot PATH="/src/cert-manager/_bin/tools/goroot/bin:${PATH}" GOTOOLCHAIN=local \
-      /src/cert-manager/_bin/tools/go install github.com/cert-manager/cmctl/v2@latest
+      /src/cert-manager/_bin/tools/go install github.com/cert-manager/cmctl/v2@v2.6.2
   
   # Result Image
   FROM {{ .From }}
