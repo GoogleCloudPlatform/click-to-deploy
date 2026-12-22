@@ -1,6 +1,6 @@
 FROM docker.io/library/golang:1.27-bookworm AS builder
 
-ENV EXPORTER_VERSION 1.9.0
+ENV EXPORTER_VERSION 1.12.0
 
 RUN set -ex; \
     mkdir -p /out \
@@ -15,7 +15,7 @@ RUN set -ex; \
 
 FROM marketplace.gcr.io/google/debian12@sha256:4e358b576889e32de914e72c63a7194d8b03f8b329656958f1df94f925fb677f
 
-ENV EXPORTER_VERSION 1.9.0
+ENV EXPORTER_VERSION 1.12.0
 
 ENV EXPORTER_USER="exporter" \
     EXPORTER_UID="9308" \

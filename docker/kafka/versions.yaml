@@ -79,14 +79,14 @@ versions:
     golang:
       version: '1.27'
     kafka_exporter:
-      version: 1.9.0
+      version: 1.12.0
   repo: kafka-exporter1
   annotations:
   - key: com.googleapis.cloudmarketplace.product.service.name
     value: services/a0c4026b-e814-4954-b5e5-c8bd9ee32753.cloudpartnerservices.goog
   tags:
-  - 1.9.0
-  - '1.9'
+  - 1.12.0
+  - '1.12'
   - '1'
   - latest
   templateSubDir: exporter
