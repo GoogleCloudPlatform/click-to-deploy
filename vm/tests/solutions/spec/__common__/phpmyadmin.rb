@@ -56,11 +56,11 @@ describe 'phpMyAdmin 5.2.3 and Composer Security' do
       // and satisfy its minimum patched version. Symfony floors below apply to the
       // 5.4.x branch pinned by phpMyAdmin 5.2.3 (6.4.x / 7.x have separate floors).
       $requiredMins = [
-        "twig/twig" => "3.26.0",
+        "twig/twig" => "3.32.1",
         "symfony/process" => "5.4.51",
         "symfony/filesystem" => "5.4.56",
-        "symfony/expression-language" => "5.4.54",
-        "symfony/cache" => "5.4.52",
+        "symfony/expression-language" => "5.4.59",
+        "symfony/cache" => "5.4.59",
         "symfony/config" => "5.4.56",
         "paragonie/sodium_compat" => "1.24.0",
         "tecnickcom/tcpdf" => "6.8.0",
