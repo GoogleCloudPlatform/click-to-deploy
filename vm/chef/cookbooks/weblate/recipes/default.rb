@@ -34,11 +34,16 @@ package 'Install dependencies' do
   action :install
 end
 
-# Clone Weblate source code per license requirements.
-git '/usr/src/weblate' do
-  repository 'https://github.com/WeblateOrg/weblate.git'
-  reference "weblate-#{node['weblate']['version']}"
-  action :checkout
+# Clone Weblate source code per license requirements (shallow clone to avoid
+# exceeding Chef's 900s timeout on Weblate's full git history).
+bash 'Clone Weblate source code' do
+  user 'root'
+  code <<-EOH
+    set -euo pipefail
+    rm -rf /usr/src/weblate
+    git clone --depth 1 --single-branch --branch "weblate-#{node['weblate']['version']}" \
+      https://github.com/WeblateOrg/weblate.git /usr/src/weblate
+EOH
 end
 
 bash 'Install Dependencies' do
