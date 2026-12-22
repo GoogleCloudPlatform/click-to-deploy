@@ -42,6 +42,7 @@ versions:
   templateSubDir: kafka
   allowlist:
   - marketplace.gcr.io
+  - docker.io
   - raw.githubusercontent.com
   - deb.debian.org
   - archive.apache.org
@@ -67,6 +68,7 @@ versions:
   templateSubDir: kafka
   allowlist:
   - marketplace.gcr.io
+  - docker.io
   - raw.githubusercontent.com
   - deb.debian.org
   - archive.apache.org
@@ -74,19 +76,26 @@ versions:
 - dir: exporter
   excludeTests:
   - tests/functional_tests/running_test.yaml
-  from: marketplace.gcr.io/google/debian12@sha256:a5e684c8f4275ed6efedd7e5ea29d594b0e5d9d2ad9751f439b25824ae65d64c
+  from: marketplace.gcr.io/google/debian12@sha256:4e358b576889e32de914e72c63a7194d8b03f8b329656958f1df94f925fb677f
   packages:
+    golang:
+      version: '1.27'
     kafka_exporter:
-      version: 1.9.0
+      version: 1.12.0
   repo: kafka-exporter1
   annotations:
   - key: com.googleapis.cloudmarketplace.product.service.name
     value: services/a0c4026b-e814-4954-b5e5-c8bd9ee32753.cloudpartnerservices.goog
   tags:
-  - 1.9.0
-  - '1.9'
+  - 1.12.0
+  - '1.12'
   - '1'
   - latest
   templateSubDir: exporter
   allowlist:
   - marketplace.gcr.io
+  - docker.io
+  - deb.debian.org
+  - github.com/danielqsj/kafka_exporter.git
+  - proxy.golang.org
+  - sum.golang.org
