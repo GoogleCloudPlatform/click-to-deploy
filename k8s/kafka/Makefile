@@ -9,7 +9,7 @@ WAIT_FOR_READY_TIMEOUT := 600
 
 TRACK ?= 3.9
 SERVICE_NAME := services/de661158-ff88-479d-bcf3-206917bed7f6.cloudpartnerservices.goog
-KAFKA_EXPORTER_TAG ?= 1.9
+KAFKA_EXPORTER_TAG ?= 1.12
 ZK_TAG ?= 3.8
 METRICS_EXPORTER_TAG ?= v0.11.1-gke.1
 
