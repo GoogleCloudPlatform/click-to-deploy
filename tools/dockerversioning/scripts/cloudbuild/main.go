@@ -52,6 +52,7 @@ type cloudBuildOptions struct {
 const cloudBuildTemplateString = `steps:
 {{- $parallel := .Parallel }}
 {{- $dockerImage := .DockerImage }}
+{{- $enableProvenance := .EnableProvenance }}
 {{- if .RequireNewTags }}
 # Check if tags exist.
 {{- range .Images }}
@@ -151,10 +152,15 @@ const cloudBuildTemplateString = `steps:
     args:
       - 'buildx'
       - 'build'
+      {{- if $enableProvenance }}
+      - '--provenance=false'
+      - '--output=type=oci,dest={{ .OciFile }}'
+      {{- else }}
       - '--push'
       {{- range .Aliases }}
       - '--tag'
       - '{{ . }}'
+      {{- end }}
       {{- end }}
       {{- range .Annotations }}
       - '--annotation=index,manifest:{{ .Key }}={{ .Value }}'
@@ -171,6 +177,9 @@ const cloudBuildTemplateString = `steps:
     {{- range $testIndex, $test := .FunctionalTests }}
     - 'functional-test-{{ $primary }}-{{ $testIndex }}'
     {{- end}}
+    {{- if and $enableProvenance (not .StructureTests) (not .FunctionalTests) }}
+    - 'image-test-{{ $primary }}'
+    {{- end }}
  
   # Scan for approved content locations and generate an attestation.
   - name: us-central1-docker.pkg.dev/louhi-prod-1/louhi-helper/louhi-helper-v2
@@ -223,12 +232,20 @@ options:
 {{- end }}
 
 {{- if .EnableProvenance }}
-images:
-{{- range $imageIndex, $image := .ImageBuilds }}
-  - {{ $image.Tag }}
-  {{- range .Aliases }}
-  - {{ . }}
-  {{- end }}
+
+artifacts:
+  oci:
+{{- range $image := .ImageBuilds }}
+{{- if and (not $image.Builder) (eq $image.BuilderImage "") }}
+    - file: '{{ $image.OciFile }}'
+      registry_path: '{{ $image.Tag }}'
+{{- if $image.AliasTags }}
+      tags:
+{{- range $tag := $image.AliasTags }}
+        - '{{ $tag }}'
+{{- end }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end }}
 `
@@ -245,6 +262,8 @@ type imageBuildTemplateData struct {
   Directory            string
   Tag                  string
   Aliases              []string
+  AliasTags            []string
+  OciFile              string
   StructureTests       []string
   FunctionalTests      []string
   Builder              bool
@@ -327,9 +346,13 @@ func newCloudBuildTemplateData(
       continue
     }
     var images []string
-    for _, t := range v.Tags {
+    var aliasTags []string
+    for i, t := range v.Tags {
       image := fmt.Sprintf("%v/%v:%v", registry, v.Repo, t)
       images = append(images, image)
+      if i > 0 {
+        aliasTags = append(aliasTags, t)
+      }
       if options.FirstTagOnly {
         break
       }
@@ -339,14 +362,15 @@ func newCloudBuildTemplateData(
       data.AllImages = append(data.AllImages, images...)
     }
     versionSTests, versionFTests := filterTests(structureTests, functionalTests, v)
+    ociFile := fmt.Sprintf("/workspace/oci-image-%d.tar", len(data.ImageBuilds))
     // Enforce to use ImageNameFromBuilder as reference to create tags
     if v.BuilderImage != "" {
       BuilderImageFull := fmt.Sprintf("%v/%v", registry, v.BuilderImage)
       data.ImageBuilds = append(
-        data.ImageBuilds, imageBuildTemplateData{v.Dir, v.ImageNameFromBuilder, images, versionSTests, versionFTests, v.Builder, BuilderImageFull, v.BuilderArgs, v.ImageNameFromBuilder, v.Annotations, v.Labels, v.Allowlist})
+        data.ImageBuilds, imageBuildTemplateData{v.Dir, v.ImageNameFromBuilder, images, aliasTags, ociFile, versionSTests, versionFTests, v.Builder, BuilderImageFull, v.BuilderArgs, v.ImageNameFromBuilder, v.Annotations, v.Labels, v.Allowlist})
     } else {
       data.ImageBuilds = append(
-        data.ImageBuilds, imageBuildTemplateData{v.Dir, images[0], images[1:], versionSTests, versionFTests, v.Builder, v.BuilderImage, v.BuilderArgs, v.ImageNameFromBuilder, v.Annotations, v.Labels, v.Allowlist})
+        data.ImageBuilds, imageBuildTemplateData{v.Dir, images[0], images[1:], aliasTags, ociFile, versionSTests, versionFTests, v.Builder, v.BuilderImage, v.BuilderArgs, v.ImageNameFromBuilder, v.Annotations, v.Labels, v.Allowlist})
     }
   }
 
