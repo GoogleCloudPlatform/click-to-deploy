@@ -205,4 +205,74 @@ func TestRenderCloudBuildConfig_ProvenanceDisabledPreservesLegacyPush(t *testing
 	if !strings.Contains(rendered, "'--push'") {
 		t.Errorf("legacy push build should preserve --push:\n%s", rendered)
 	}
+	if strings.Contains(rendered, "Run_secure_content_scan") || strings.Contains(rendered, "louhi-helper") {
+		t.Errorf("secure content scan should be omitted by default:\n%s", rendered)
+	}
+}
+
+func TestRenderCloudBuildConfig_ContentScanDisabledByDefaultWithProvenance(t *testing.T) {
+	rendered := renderCloudBuildConfig("gcr.io/$PROJECT_ID", testSpec(), cloudBuildOptions{
+		EnableProvenance: true,
+	})
+
+	var cfg parsedCloudBuild
+	if err := yaml.Unmarshal([]byte(rendered), &cfg); err != nil {
+		t.Fatalf("rendered YAML failed to parse: %v\n%s", err, rendered)
+	}
+
+	for _, step := range cfg.Steps {
+		if strings.HasPrefix(step.ID, "Run_secure_content_scan-") || strings.Contains(step.Name, "louhi-helper") {
+			t.Errorf("unexpected secure content scan step when enable_content_scan is false: %+v", step)
+		}
+	}
+}
+
+func TestRenderCloudBuildConfig_EnableContentScanRequiresAllowlist(t *testing.T) {
+	spec := versions.Spec{
+		Versions: []versions.Version{
+			{
+				Dir:       "with-allowlist",
+				Repo:      "app",
+				Tags:      []string{"1.0.0"},
+				Allowlist: []string{"marketplace.gcr.io", "docker.io"},
+			},
+			{
+				Dir:  "without-allowlist",
+				Repo: "app",
+				Tags: []string{"2.0.0"},
+			},
+		},
+	}
+
+	rendered := renderCloudBuildConfig("gcr.io/$PROJECT_ID", spec, cloudBuildOptions{
+		EnableContentScan: true,
+	})
+
+	var cfg parsedCloudBuild
+	if err := yaml.Unmarshal([]byte(rendered), &cfg); err != nil {
+		t.Fatalf("rendered YAML failed to parse: %v\n%s", err, rendered)
+	}
+
+	var scanSteps int
+	for _, step := range cfg.Steps {
+		if !strings.HasPrefix(step.ID, "Run_secure_content_scan-") {
+			continue
+		}
+		scanSteps++
+		wantID := "Run_secure_content_scan-gcr.io/$PROJECT_ID/app:1.0.0"
+		if step.ID != wantID {
+			t.Errorf("scan step id = %q, want %q", step.ID, wantID)
+		}
+		wantArgs := []string{"secure_content_scan", "--allowed_prefixes", "marketplace.gcr.io", "docker.io"}
+		if !reflect.DeepEqual(step.Args, wantArgs) {
+			t.Errorf("scan step args = %v, want %v", step.Args, wantArgs)
+		}
+		wantWaitFor := []string{"build-and-push-image-gcr.io/$PROJECT_ID/app:1.0.0"}
+		if !reflect.DeepEqual(step.WaitFor, wantWaitFor) {
+			t.Errorf("scan step waitFor = %v, want %v", step.WaitFor, wantWaitFor)
+		}
+	}
+	if scanSteps != 1 {
+		t.Errorf("got %d secure content scan steps, want 1 (only version with non-empty allowlist):\n%s", scanSteps, rendered)
+	}
 }
