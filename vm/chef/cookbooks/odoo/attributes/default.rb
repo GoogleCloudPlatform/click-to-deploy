@@ -89,8 +89,7 @@ default['odoo']['release'] = '20261120'
 default['odoo']['sha256'] = '8c5ad60d67fde9d0548b9b1e4e7c9c98cc0a09de9019eaef56b88c0580e0bbdc'
 default['odoo']['src']['sha256'] = '458bfe1562189762d6687cac117b12c5e7f20a210c3694818c21f9a8b92b262d'
 
-default['odoo']['wkhtmltopdf']['version'] = '0.12.6'
-default['odoo']['wkhtmltopdf']['release'] = '0.12.6-1'
-default['odoo']['wkhtmltopdf']['sha256'] = '3e7a93a2ae4a2dd5cccb1b7bcce0eb462c75f05efa314a29499dadfdc5ebc59e'
+default['odoo']['pdfkiln']['version'] = '1.5.1'
+default['odoo']['pdfkiln']['sha256'] = 'd211ed24ef0707ee735114ff857a3b60ecd9f5ec9ec7bb6c6627327d6c69423f'
 
 default['nginx']['repo']['distribution'] = 'bookworm'
