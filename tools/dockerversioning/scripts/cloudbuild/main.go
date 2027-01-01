@@ -167,7 +167,11 @@ const cloudBuildTemplateString = `steps:
       {{- end }}
       {{- end }}
       {{- range .Annotations }}
+      {{- if $enableProvenance }}
+      - '--annotation=manifest:{{ .Key }}={{ .Value }}'
+      {{- else }}
       - '--annotation=index,manifest:{{ .Key }}={{ .Value }}'
+      {{- end }}
       {{- end }}
       {{- range .Labels }}
       - '--label={{ .Key }}={{ .Value }}'
