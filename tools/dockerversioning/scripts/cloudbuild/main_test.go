@@ -133,8 +133,11 @@ func TestRenderCloudBuildConfig_EnableProvenanceOCI(t *testing.T) {
 		if !strings.Contains(argsJoined, "--output=type=oci,dest=/workspace/oci-image-") {
 			t.Errorf("step %s missing OCI tar output flag: %v", step.ID, step.Args)
 		}
-		if !strings.Contains(argsJoined, "--annotation=index,manifest:com.googleapis.cloudmarketplace.product.service.name=services/example.cloudpartnerservices.goog") {
-			t.Errorf("step %s missing preserved annotation: %v", step.ID, step.Args)
+		if strings.Contains(argsJoined, "--annotation=index,") {
+			t.Errorf("step %s must not pass index annotations on single-platform OCI export: %v", step.ID, step.Args)
+		}
+		if !strings.Contains(argsJoined, "--annotation=manifest:com.googleapis.cloudmarketplace.product.service.name=services/example.cloudpartnerservices.goog") {
+			t.Errorf("step %s missing preserved manifest annotation: %v", step.ID, step.Args)
 		}
 		if len(step.WaitFor) == 0 {
 			t.Errorf("step %s should have non-empty waitFor", step.ID)
@@ -204,6 +207,9 @@ func TestRenderCloudBuildConfig_ProvenanceDisabledPreservesLegacyPush(t *testing
 	}
 	if !strings.Contains(rendered, "'--push'") {
 		t.Errorf("legacy push build should preserve --push:\n%s", rendered)
+	}
+	if !strings.Contains(rendered, "'--annotation=index,manifest:com.googleapis.cloudmarketplace.product.service.name=services/example.cloudpartnerservices.goog'") {
+		t.Errorf("legacy push build should preserve index,manifest annotation:\n%s", rendered)
 	}
 	if strings.Contains(rendered, "Run_secure_content_scan") || strings.Contains(rendered, "louhi-helper") {
 		t.Errorf("secure content scan should be omitted by default:\n%s", rendered)
