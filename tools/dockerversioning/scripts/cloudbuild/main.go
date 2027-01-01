@@ -47,12 +47,16 @@ type cloudBuildOptions struct {
 
   // Defines whether the build provenance should be generated or not (default: false)
   EnableProvenance bool
+
+  // Defines whether the secure content scan step should be generated or not (default: false)
+  EnableContentScan bool
 }
 
 const cloudBuildTemplateString = `steps:
 {{- $parallel := .Parallel }}
 {{- $dockerImage := .DockerImage }}
 {{- $enableProvenance := .EnableProvenance }}
+{{- $enableContentScan := .EnableContentScan }}
 {{- if .RequireNewTags }}
 # Check if tags exist.
 {{- range .Images }}
@@ -180,7 +184,8 @@ const cloudBuildTemplateString = `steps:
     {{- if and $enableProvenance (not .StructureTests) (not .FunctionalTests) }}
     - 'image-test-{{ $primary }}'
     {{- end }}
- 
+{{- if and $enableContentScan .Allowlist }}
+
   # Scan for approved content locations and generate an attestation.
   - name: us-central1-docker.pkg.dev/louhi-prod-1/louhi-helper/louhi-helper-v2
     id: Run_secure_content_scan-{{ $primary }}
@@ -195,6 +200,7 @@ const cloudBuildTemplateString = `steps:
       - name: "allowed_uri_prefix"
         attestationContent: "allowed_uri_prefix"
         attestationType: "https://bcid.corp.google.com/build-content-restrictions/v0.1"
+{{- end }}
 
 {{- end }}
 {{- end }}
@@ -284,6 +290,7 @@ type cloudBuildTemplateData struct {
   TimeoutSeconds    int
   MachineType       string
   EnableProvenance  bool
+  EnableContentScan bool
 }
 
 func shouldParallelize(options cloudBuildOptions, numberOfVersions int, numberOfTests int) bool {
@@ -310,6 +317,9 @@ func newCloudBuildTemplateData(
 
   // Defines the provenance option
   data.EnableProvenance = options.EnableProvenance
+
+  // Defines the secure content scan option
+  data.EnableContentScan = options.EnableContentScan
 
   // Defines the default docker image, if its not set
   if (options.DockerImage == "") {
@@ -470,6 +480,7 @@ func main() {
   forceParallel := config.BoolOption("force_parallel", false, "Force parallel build and bigger VM")
   dockerImage := config.StringOption("docker_image", "gcr.io/cloud-builders/docker", "Optional docker builder reference")
   enableProvenance := config.BoolOption("enable_provenance", false, "Enable Cloud Build provenance or not (default: false)")
+  enableContentScan := config.BoolOption("enable_content_scan", false, "Enable secure content scan step or not (default: false)")
   config.Parse()
 
   // registry validation
@@ -506,6 +517,7 @@ func main() {
     // Build options
     *dockerImage,
     *enableProvenance,
+    *enableContentScan,
   }
 
   result := renderCloudBuildConfig(*registryPtr, spec, options)
